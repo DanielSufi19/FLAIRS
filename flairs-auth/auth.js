@@ -1,4 +1,4 @@
-﻿const form = document.querySelector('.auth-form');
+const form = document.querySelector('.auth-form');
 const status = document.querySelector('#status');
 const submit = form.querySelector('.submit');
 const staff = document.querySelector('.staff');
@@ -46,7 +46,7 @@ form.addEventListener('submit', async (event) => {
       window.location.assign('index.html');
       return;
     }
-    showMessage('You are logged in.');
+    window.location.assign('/home');
   } catch {
     showMessage('Could not reach FLAIRS. Start the local server and try again.', true);
   } finally {

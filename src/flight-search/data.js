@@ -1,0 +1,120 @@
+import { recommendationFares } from "./recommendations.mjs";
+
+export const airports = {
+  JHB: ["Johor Bahru", "Senai International Airport"],
+  LGK: ["Langkawi", "Langkawi International Airport"],
+  KUL: ["Kuala Lumpur", "Kuala Lumpur International Airport"],
+  PVG: ["Shanghai", "Shanghai Pudong International Airport"],
+  CKG: ["Chongqing", "Chongqing Jiangbei International Airport"],
+  HGH: ["Hangzhou", "Hangzhou Xiaoshan International Airport"],
+  HIA: ["Huaian", "Huaian Lianshui International Airport"],
+  PEN: ["Penang", "Penang International Airport"],
+  BKI: ["Kota Kinabalu", "Kota Kinabalu International Airport"],
+  JFK: ["New York", "John F. Kennedy International Airport"],
+  HND: ["Tokyo", "Haneda Airport"],
+  LHR: ["London", "Heathrow Airport"],
+};
+
+export const carriers = [
+  "AirAsia", "AirAsia X", "AirBorneo", "Batik Air Malaysia", "Firefly",
+  "Malaysia Airlines", "Air China", "China Eastern Airlines", "China Southern Airlines",
+  "Hainan Airlines", "Juneyao Airlines", "Shanghai Airlines", "Shenzhen Airlines",
+  "Sichuan Airlines", "XiamenAir",
+];
+
+const cities = [
+  "Singapore", "Kuala Lumpur", "Hong Kong", "Bangkok", "Taipei", "Seoul",
+  "Tokyo", "Doha", "Dubai", "Manila", "Abu Dhabi",
+];
+
+const countries = [
+  ["Indonesia", "Southeast Asia"], ["Germany", "Central Europe"], ["Hungary", "Central Europe"],
+  ["Ireland", "Northern Europe"], ["Italy", "Southern Europe"], ["Poland", "Central Europe"],
+  ["Portugal", "Southern Europe"], ["Spain", "Southern Europe"], ["Japan", "East Asia"],
+  ["South Korea", "East Asia"], ["France", "Western Europe"],
+];
+
+export const cabinOptions = ["Economy/Premium Economy", "Economy", "Premium Economy", "Business/First", "Business", "First"];
+const departureAirports = ["JHB", "LGK", "KUL"];
+const arrivalAirports = ["PVG", "CKG", "HGH", "HIA"];
+
+export const priceBounds = { min: 1, max: 5000 };
+
+export const defaultFilters = {
+  stops: "", duration: 36, stopoverHours: 25, minPrice: priceBounds.min, maxPrice: priceBounds.max, includeWithoutBags: true,
+  departureBy: 1439, arrivalBy: 1439, returnDepartureBy: 1439, returnArrivalBy: 1439,
+  carriers: [], fromAirport: "", toAirport: "", cabin: cabinOptions[0],
+  stopover: [], countries: [], plane: "",
+};
+
+export const filterPages = {
+  carriers: { title: "Carriers", any: "All carriers", groups: [{ key: "carriers", options: carriers, multiple: true }] },
+  airports: { title: "Airports", groups: [
+    { title: "Departure Airport", key: "fromAirport", options: departureAirports.map(code => [code, airports[code][1]]) },
+    { title: "Arrival Airport", key: "toAirport", options: arrivalAirports.map(code => [code, airports[code][1]]) },
+  ] },
+  class: { title: "Class", instant: true, groups: [{ key: "cabin", options: cabinOptions, common: false }] },
+  stopover: { title: "Stopover city", groups: [{ key: "stopover", options: cities, multiple: true }] },
+  countries: { title: "Exclude countries", groups: [{ key: "countries", options: countries, multiple: true }] },
+  plane: { title: "Plane Model", instant: true, groups: [{ key: "plane", options: [
+    ["Mid size Aircrafts", "RM 1599"], ["Large Aircrafts", "RM 2199"],
+  ] }] },
+};
+
+export function clock(minutes) {
+  return [Math.floor(minutes / 60), minutes % 60].map(value => String(value).padStart(2, "0")).join(":");
+}
+
+// Illustrative fares and schedules for the prototype.
+const demoFlights = [
+  ["AK 1510", "KUL", "PVG", 0, 330, 499, 490, 820, "Economy", false, "Mid size Aircrafts", []],
+  ["D7 330", "KUL", "PVG", 0, 340, 749, 630, 970, "Premium Economy", true, "Large Aircrafts", []],
+  ["MH 388", "KUL", "PVG", 0, 325, 2199, 570, 895, "Business", true, "Large Aircrafts", []],
+  ["MU 862", "KUL", "PVG", 1, 515, 599, 425, 940, "Economy", true, "Mid size Aircrafts", [["Singapore", "Singapore", 120]]],
+  ["CA 872", "KUL", "PVG", 2, 745, 699, 330, 1075, "Economy", true, "Large Aircrafts", [["Bangkok", "Thailand", 150], ["Taipei", "Taiwan", 90]]],
+  ["CZ 310", "KUL", "PVG", 3, 995, 829, 285, 1280, "Economy", true, "Large Aircrafts", [["Hong Kong", "China", 120], ["Seoul", "South Korea", 180], ["Tokyo", "Japan", 90]]],
+  ["AK 6402", "JHB", "PVG", 1, 505, 579, 460, 965, "Economy", true, "Mid size Aircrafts", [["Kuala Lumpur", "Malaysia", 125]]],
+  ["OD 2202", "LGK", "PVG", 1, 525, 649, 480, 1005, "Economy", true, "Mid size Aircrafts", [["Kuala Lumpur", "Malaysia", 140]]],
+  ["AK 1520", "KUL", "CKG", 0, 290, 499, 585, 875, "Economy", false, "Mid size Aircrafts", []],
+  ["D7 302", "KUL", "HGH", 0, 335, 699, 490, 825, "Economy", true, "Large Aircrafts", []],
+  ["MH 142", "KUL", "HIA", 1, 520, 799, 490, 1010, "Economy", true, "Large Aircrafts", [["Hong Kong", "China", 125]]],
+  ["MH 802", "KUL", "JFK", 1, 1270, recommendationFares.JFK, 60, 1330, "Economy", true, "Large Aircrafts", [["Tokyo", "Japan", 145]]],
+  ["MH 88", "KUL", "HND", 0, 425, recommendationFares.HND, 615, 1100, "Economy", true, "Large Aircrafts", []],
+  ["MH 4", "KUL", "LHR", 0, 830, recommendationFares.LHR, 585, 950, "Economy", true, "Large Aircrafts", []],
+  ["AK 6320", "KUL", "LGK", 0, 65, recommendationFares.LGK, 510, 575, "Economy", true, "Mid size Aircrafts", []],
+  ["AK 6112", "KUL", "PEN", 0, 60, recommendationFares.PEN, 610, 670, "Economy", true, "Mid size Aircrafts", []],
+  ["MH 2614", "KUL", "BKI", 0, 155, recommendationFares.BKI, 555, 710, "Economy", true, "Mid size Aircrafts", []],
+].map(([number, from, to, stops, duration, price, departure, arrival, cabin, baggage, plane, layovers]) => ({
+  number, from, to, stops, duration, price, departure, arrival, cabin, baggage, plane, layovers,
+  carrier: { AK: "AirAsia", D7: "AirAsia X", MH: "Malaysia Airlines", MU: "China Eastern Airlines",
+    CA: "Air China", CZ: "China Southern Airlines", OD: "Batik Air Malaysia" }[number.split(" ")[0]],
+  returnDeparture: (departure + 180) % 1440,
+  returnArrival: (arrival + 180) % 1440,
+}));
+
+export function findDemoFlights(query, filter) {
+  return demoFlights.filter(flight => {
+    const outward = flight.from === query.from && flight.to === query.to;
+    const reversed = flight.to === query.from && flight.from === query.to;
+    if (!outward && !reversed) return false;
+    const departure = outward ? flight.departure : flight.returnDeparture;
+    const arrival = outward ? flight.arrival : flight.returnArrival;
+    const returnDeparture = outward ? flight.returnDeparture : flight.departure;
+    const returnArrival = outward ? flight.returnArrival : flight.arrival;
+    return (!filter.fromAirport || filter.fromAirport === query.from) &&
+      (!filter.toAirport || filter.toAirport === query.to) &&
+      (!filter.stops || (filter.stops === "3" ? flight.stops >= 3 : flight.stops === Number(filter.stops))) &&
+      flight.duration <= filter.duration * 60 && flight.price >= filter.minPrice && flight.price <= filter.maxPrice &&
+      flight.layovers.every(([, , minutes]) => minutes <= filter.stopoverHours * 60) &&
+      (filter.includeWithoutBags || flight.baggage) &&
+      departure <= filter.departureBy && arrival <= filter.arrivalBy &&
+      (query.trip === "one-way" || (returnDeparture <= filter.returnDepartureBy && returnArrival <= filter.returnArrivalBy)) &&
+      (!filter.carriers.length || filter.carriers.includes(flight.carrier)) &&
+      filter.cabin.split("/").includes(flight.cabin) &&
+      (!filter.stopover.length || flight.layovers.some(([city]) => filter.stopover.includes(city))) &&
+      flight.layovers.every(([, country]) => !filter.countries.includes(country)) &&
+      (!filter.plane || filter.plane === flight.plane);
+  }).map(flight => flight.from === query.from ? flight : {
+    ...flight, from: query.from, to: query.to, departure: flight.returnDeparture, arrival: flight.returnArrival,
+  });
+}

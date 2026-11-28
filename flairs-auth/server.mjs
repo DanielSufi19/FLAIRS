@@ -1,8 +1,11 @@
-﻿import { createServer } from 'node:http';
+import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { randomBytes, scrypt, timingSafeEqual, createHmac } from 'node:crypto';
 import { promisify } from 'node:util';
 import { DatabaseSync } from 'node:sqlite';
+import { activities, budgets, destinationTypes } from '../src/travel-preferences/options.mjs';
+
+import { recommendDestinations } from '../src/flight-search/recommendations.mjs';
 
 const deriveKey = promisify(scrypt);
 const db = new DatabaseSync(process.env.FLAIRS_DB || new URL('./accounts.sqlite', import.meta.url));
@@ -12,8 +15,30 @@ db.exec(`
     email TEXT NOT NULL UNIQUE,
     salt TEXT NOT NULL,
     password_hash TEXT NOT NULL
-  )
+  );
+  CREATE TABLE IF NOT EXISTS passenger_travel_preferences (
+    passenger_id INTEGER PRIMARY KEY REFERENCES passenger(id) ON DELETE CASCADE,
+    answers_json TEXT,
+    completed_at TEXT
+  );
+
+  CREATE TRIGGER IF NOT EXISTS begin_passenger_travel_survey
+  AFTER INSERT ON passenger
+  BEGIN
+    INSERT INTO passenger_travel_preferences (passenger_id) VALUES (NEW.id);
+  END;
 `);
+const travelSurvey = db.prepare('SELECT completed_at, answers_json FROM passenger_travel_preferences WHERE passenger_id = ?');
+const completeSurvey = db.prepare(`
+  UPDATE passenger_travel_preferences
+  SET answers_json = ?, completed_at = CURRENT_TIMESTAMP
+  WHERE passenger_id = ? AND completed_at IS NULL
+`);
+
+function needsTravelSurvey(passengerId) {
+  return travelSurvey.get(passengerId)?.completed_at === null;
+}
+
 const findAccount = db.prepare('SELECT * FROM passenger WHERE email = ?');
 const addAccount = db.prepare('INSERT INTO passenger (email, salt, password_hash) VALUES (?, ?, ?) ON CONFLICT(email) DO NOTHING');
 const sessionKey = randomBytes(32);
@@ -56,9 +81,13 @@ async function readDetails(request) {
   }
 }
 
-async function authenticate(request, response, register) {
+function isSameOrigin(request) {
   const origin = request.headers.origin;
-  if (origin && origin !== 'http://' + request.headers.host) {
+  return !origin || origin === 'http://' + request.headers.host;
+}
+
+async function authenticate(request, response, register) {
+  if (!isSameOrigin(request)) {
     return json(response, 403, { message: 'Open FLAIRS directly to submit this form.' });
   }
 
@@ -94,6 +123,33 @@ async function authenticate(request, response, register) {
   });
 }
 
+function validChoices(values, options, minimum = 0) {
+  return Array.isArray(values) && values.length >= minimum && values.length <= Object.keys(options).length &&
+    new Set(values).size === values.length && values.every(value => typeof value === 'string' && Object.hasOwn(options, value));
+}
+
+async function saveTravelPreferences(request, response) {
+  if (!isSameOrigin(request)) return json(response, 403, { message: 'Open FLAIRS directly to save your preferences.' });
+  const id = sessionAccount(request);
+  if (!id) return json(response, 401, { message: 'Log in to save your preferences.' });
+  if (!needsTravelSurvey(id)) return json(response, 200, { saved: true });
+
+  const { destinations, interests, budget } = await readDetails(request) ?? {};
+  if (!validChoices(destinations, destinationTypes, 1) ||
+      (destinations.includes('anything') && destinations.length > 1) ||
+      !validChoices(interests, activities) || typeof budget !== 'string' || !Object.hasOwn(budgets, budget)) {
+    return json(response, 400, { message: 'Choose valid travel preferences and try again.' });
+  }
+
+  completeSurvey.run(JSON.stringify({ destinations, interests, budget }), id);
+  return json(response, 200, { saved: true });
+}
+
+function redirect(response, location) {
+  response.writeHead(302, { Location: location, 'Cache-Control': 'no-store' });
+  response.end();
+}
+
 const files = new Map([
   ['/index.html', 'text/html; charset=utf-8'],
   ['/register.html', 'text/html; charset=utf-8'],
@@ -111,6 +167,46 @@ createServer(async (request, response) => {
     if (request.method === 'GET' && path === '/api/session') {
       return json(response, 200, { signedIn: Boolean(sessionAccount(request)) });
     }
+    if (request.method === 'POST' && path === '/api/travel-preferences') {
+      return await saveTravelPreferences(request, response);
+    }
+    if (request.method === 'GET' && path === '/api/recommendations') {
+      const id = sessionAccount(request);
+      if (!id) return json(response, 401, { message: 'Log in to view recommendations.' });
+      const saved = travelSurvey.get(id)?.answers_json;
+      return json(response, 200, { destinations: recommendDestinations(saved ? JSON.parse(saved) : null) });
+    }
+    const surveyPage = path === '/travel-preferences' || path === '/travel-preferences/';
+    const homePage = /^\/home(?:\/filters(?:\/[a-z-]+)?)?\/?$/.test(path);
+    if (request.method === 'GET' && (homePage || surveyPage)) {
+      const id = sessionAccount(request);
+      if (!id) return redirect(response, '/');
+      const pending = needsTravelSurvey(id);
+      if (homePage && pending) return redirect(response, '/travel-preferences');
+      if (surveyPage && !pending) return redirect(response, '/home');
+      let page;
+      try {
+        page = await readFile(new URL('../dist/index.html', import.meta.url));
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+        return json(response, 503, { message: 'Build the home screen with npm run build, then reload.' });
+      }
+      response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      return response.end(page);
+    }
+
+    const asset = /^\/flight-search-assets\/assets\/([a-z0-9_-]+\.(js|css|svg|png|jpg|ttf))$/i.exec(path);
+    if (request.method === 'GET' && asset) {
+      const types = { js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', ttf: 'font/ttf' };
+      const content = await readFile(new URL('../dist/assets/' + asset[1], import.meta.url));
+      response.writeHead(200, {
+        'Content-Type': types[asset[2].toLowerCase()],
+        'X-Content-Type-Options': 'nosniff',
+        'Cache-Control': 'public, max-age=31536000, immutable',
+      });
+      return response.end(content);
+    }
+
     const filename = path === '/' ? '/index.html' : path;
     const type = files.get(filename) ??
       (/^\/assets\/(login|register)-img\w+\.svg$/.test(filename) ? 'image/svg+xml' : null);
