@@ -13,6 +13,14 @@ export const airports = {
   JFK: ["New York", "John F. Kennedy International Airport"],
   HND: ["Tokyo", "Haneda Airport"],
   LHR: ["London", "Heathrow Airport"],
+  DPS: ["Bali", "I Gusti Ngurah Rai International Airport"],
+  HKT: ["Phuket", "Phuket International Airport"],
+  SIN: ["Singapore", "Singapore Changi Airport"],
+  ICN: ["Seoul", "Incheon International Airport"],
+  TPE: ["Taipei", "Taiwan Taoyuan International Airport"],
+  KTM: ["Kathmandu", "Tribhuvan International Airport"],
+  IST: ["Istanbul", "Istanbul Airport"],
+  SYD: ["Sydney", "Sydney Kingsford Smith Airport"],
 };
 
 export const carriers = [
@@ -36,7 +44,7 @@ const countries = [
 
 export const cabinOptions = ["Economy/Premium Economy", "Economy", "Premium Economy", "Business/First", "Business", "First"];
 const departureAirports = ["JHB", "LGK", "KUL"];
-const arrivalAirports = ["PVG", "CKG", "HGH", "HIA"];
+const arrivalAirports = Object.keys(airports).filter(code => code !== "KUL");
 
 export const priceBounds = { min: 1, max: 5000 };
 
@@ -84,6 +92,14 @@ export const demoFlights = [
   ["AK 6320", "KUL", "LGK", 0, 65, recommendationFares.LGK, 510, 575, "Economy", true, "Mid size Aircrafts", []],
   ["AK 6112", "KUL", "PEN", 0, 60, recommendationFares.PEN, 610, 670, "Economy", true, "Mid size Aircrafts", []],
   ["MH 2614", "KUL", "BKI", 0, 155, recommendationFares.BKI, 555, 710, "Economy", true, "Mid size Aircrafts", []],
+  ["AK 370", "KUL", "DPS", 0, 180, recommendationFares.DPS, 495, 675, "Economy", true, "Mid size Aircrafts", []],
+  ["AK 818", "KUL", "HKT", 0, 95, recommendationFares.HKT, 595, 630, "Economy", true, "Mid size Aircrafts", []],
+  ["MH 601", "KUL", "SIN", 0, 65, recommendationFares.SIN, 570, 635, "Economy", true, "Mid size Aircrafts", []],
+  ["MH 66", "KUL", "ICN", 0, 390, recommendationFares.ICN, 570, 1020, "Economy", true, "Large Aircrafts", []],
+  ["MH 366", "KUL", "TPE", 0, 290, recommendationFares.TPE, 555, 845, "Economy", true, "Mid size Aircrafts", []],
+  ["OD 184", "KUL", "KTM", 0, 285, recommendationFares.KTM, 555, 705, "Economy", true, "Mid size Aircrafts", []],
+  ["MH 2017", "KUL", "IST", 0, 660, recommendationFares.IST, 540, 900, "Economy", true, "Large Aircrafts", []],
+  ["MH 123", "KUL", "SYD", 0, 490, recommendationFares.SYD, 570, 1240, "Economy", true, "Large Aircrafts", []],
 ].map(([number, from, to, stops, duration, price, departure, arrival, cabin, baggage, plane, layovers]) => ({
   number, from, to, stops, duration, price, departure, arrival, cabin, baggage, plane, layovers,
   carrier: { AK: "AirAsia", D7: "AirAsia X", MH: "Malaysia Airlines", MU: "China Eastern Airlines",

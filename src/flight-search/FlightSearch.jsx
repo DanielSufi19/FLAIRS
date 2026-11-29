@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { airports, clock, defaultFilters, filterPages, priceBounds } from "./data.js";
-import { recommendDestinations } from "./recommendations.mjs";
+import { destinationCatalog, recommendDestinations } from "./recommendations.mjs";
 import SearchDialog from "../customer/SearchDialog.jsx";
 import { CustomerTabs } from "../customer/shared.jsx";
 import "./flight-search.css";
@@ -198,9 +198,10 @@ function RecommendationCards({ day, onSelect }) {
     {!destinations ? <p className="fs-recommendation-note" role="status">Loading destinations…</p> : !destinations.length ? <p className="fs-recommendation-note">No sample destinations are available on this date.</p> :
       <div className="fs-cards">
         {destinations.map(({ code, name, fare, reason }) => <button type="button" key={code} onClick={() => onSelect(code)}>
-          <img src={recommendationImages[code]} alt="" decoding="async" />
+          <img src={recommendationImages[code] ?? artwork["../assets/flight-search/recommendation-" + code + ".jpg"]} alt="" loading="lazy" decoding="async" />
           <span>
             <strong>{name}</strong>
+            <small>{destinationCatalog.find(item => item.code === code)?.country}</small>
             <small>RM {fare.toLocaleString("en-MY")}</small>
             {reason && <small>{reason}</small>}
             {photoCredits[code] && <small>Photo: {photoCredits[code]}</small>}

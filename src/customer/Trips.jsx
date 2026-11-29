@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import qrcode from "./qrcode.mjs";
+import { destinationCatalog } from "../flight-search/recommendations.mjs";
 import { airports, clock } from "../flight-search/data.js";
 import { FlightCard } from "./Booking.jsx";
 import { Empty, Panel, Primary, Row, Screen, money, showDate } from "./shared.jsx";
@@ -20,6 +21,10 @@ export function Explore({ search }) {
       {items.map(item=><Row key={item.code} label={item.name} detail={money(item.fare)+" · Sample one-way fare"}
         to={"/home?destination="+item.code}/>)}
       {!items.length && <p className="customer-muted">Explore destinations and compare sample flights.</p>}
+    </Panel>
+    <Panel title="Browse all destinations">
+      {[...destinationCatalog].sort((a,b) => a.name.localeCompare(b.name)).map(item =>
+        <Row key={item.code} label={item.name} detail={item.country+" · "+item.code} to={"/home?destination="+item.code}/>)}
     </Panel>
   </Screen>;
 }

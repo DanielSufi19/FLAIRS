@@ -82,6 +82,14 @@ account on both devices. Keep the computer and server running during the test.
 
 At the [passenger login page](http://127.0.0.1:3000), choose **Register new account**, create a test account, and log in. Complete the **Travel preferences** survey on your first login. From Home, search for a flight, choose an offer, and follow the demo checkout. Confirmed bookings appear in **My Trip**.
 
+#### Browse destinations
+
+- **Home → Recommendations** shows three suggestions ranked for the signed-in passenger.
+- **Explore → Browse all destinations** lists all 14 destinations, including Bali, Phuket,
+  Singapore, Seoul, Taipei, Kathmandu, Istanbul, and Sydney.
+- Select a destination to fill in a one-way search from Kuala Lumpur, then tap **Search**
+  to see the sample flights available for your selected date. Fares are in MYR.
+
 ### Staff and manager
 
 Operator accounts are created separately. In a second terminal, open the same project folder, then create the local test accounts you need:
@@ -104,6 +112,9 @@ Open [Admin Login](http://127.0.0.1:3000/operator-login.html). Use **Login as St
 - After editing React or CSS under `src`, run `npm run build`, then refresh the browser.
 - After editing the server under `flairs-auth`, stop the running server with **Ctrl+C**, then restart with the same command you used before.
 - After dependency changes, run `npm install` and `npm run build` again.
+- After editing the destination or sample flight data, run `npm run build` and restart
+  the server. If you already have the updated build, restart the server to load the
+  new routes. Use `npm run start:lan` if you want to keep using FLAIRS on your phone.
 
 ## 6. Database and demo data
 

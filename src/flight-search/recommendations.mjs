@@ -2,15 +2,24 @@ import { activities, destinationTypes } from "../travel-preferences/options.mjs"
 
 export const recommendationFares = {
   JFK: 4200, HND: 3500, LHR: 3700, LGK: 189, PEN: 159, BKI: 329,
+  DPS: 389, HKT: 329, SIN: 279, ICN: 1249, TPE: 799, KTM: 929, IST: 2199, SYD: 1699,
 };
 
-const destinations = [
-  { code: "JFK", name: "New York", types: ["city"], interests: ["shopping", "museums", "food"] },
-  { code: "HND", name: "Tokyo", types: ["city", "culture"], interests: ["food", "shopping", "family"] },
-  { code: "LHR", name: "London", types: ["city", "culture"], interests: ["museums", "shopping", "family"] },
-  { code: "LGK", name: "Langkawi", types: ["beach", "countryside"], interests: ["relaxing", "family", "outdoors"] },
-  { code: "PEN", name: "George Town", types: ["culture", "city"], interests: ["food", "museums"] },
-  { code: "BKI", name: "Kota Kinabalu", types: ["nature", "beach", "countryside"], interests: ["outdoors", "relaxing", "family"] },
+export const destinationCatalog = [
+  { code: "JFK", name: "New York", country: "United States", types: ["city"], interests: ["shopping", "museums", "food"] },
+  { code: "HND", name: "Tokyo", country: "Japan", types: ["city", "culture"], interests: ["food", "shopping", "family"] },
+  { code: "LHR", name: "London", country: "United Kingdom", types: ["city", "culture"], interests: ["museums", "shopping", "family"] },
+  { code: "LGK", name: "Langkawi", country: "Malaysia", types: ["beach", "countryside"], interests: ["relaxing", "family", "outdoors"] },
+  { code: "PEN", name: "George Town", country: "Malaysia", types: ["culture", "city"], interests: ["food", "museums"] },
+  { code: "BKI", name: "Kota Kinabalu", country: "Malaysia", types: ["nature", "beach", "countryside"], interests: ["outdoors", "relaxing", "family"] },
+  { code: "DPS", name: "Bali", country: "Indonesia", types: ["beach", "culture", "countryside"], interests: ["relaxing", "outdoors", "food"] },
+  { code: "HKT", name: "Phuket", country: "Thailand", types: ["beach", "nature"], interests: ["relaxing", "outdoors", "family"] },
+  { code: "SIN", name: "Singapore", country: "Singapore", types: ["city"], interests: ["food", "shopping", "family", "museums"] },
+  { code: "ICN", name: "Seoul", country: "South Korea", types: ["city", "culture"], interests: ["shopping", "food", "museums"] },
+  { code: "TPE", name: "Taipei", country: "Taiwan", types: ["city", "culture", "nature"], interests: ["food", "outdoors", "shopping"] },
+  { code: "KTM", name: "Kathmandu", country: "Nepal", types: ["nature", "culture", "countryside"], interests: ["outdoors", "museums", "food"] },
+  { code: "IST", name: "Istanbul", country: "Türkiye", types: ["city", "culture"], interests: ["museums", "food", "shopping"] },
+  { code: "SYD", name: "Sydney", country: "Australia", types: ["beach", "city"], interests: ["outdoors", "relaxing", "family", "museums"] },
 ];
 
 const budgetLimit = { under500: 499, "500to1500": 1500, "1500to3000": 3000 };
@@ -25,7 +34,7 @@ export function candidatesFor(preferences, {searches=[],bookings=[],fares}={}) {
   const markedBudget=searches.find(item=>item.maxPrice<5000);
   const surveyLimit = Object.hasOwn(budgetLimit, preferences?.budget) ? budgetLimit[preferences.budget] : undefined;
   const limit=markedBudget?.maxPrice??surveyLimit;
-  return destinations.flatMap(destination => {
+  return destinationCatalog.flatMap(destination => {
     const { code, name, types, interests } = destination;
     const offer=fares?.[code];
     if(fares && !offer)return [];
