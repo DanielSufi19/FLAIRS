@@ -66,7 +66,7 @@ export function clock(minutes) {
 }
 
 // Illustrative fares and schedules for the prototype.
-const demoFlights = [
+export const demoFlights = [
   ["AK 1510", "KUL", "PVG", 0, 330, 499, 490, 820, "Economy", false, "Mid size Aircrafts", []],
   ["D7 330", "KUL", "PVG", 0, 340, 749, 630, 970, "Premium Economy", true, "Large Aircrafts", []],
   ["MH 388", "KUL", "PVG", 0, 325, 2199, 570, 895, "Business", true, "Large Aircrafts", []],
@@ -92,8 +92,8 @@ const demoFlights = [
   returnArrival: (arrival + 180) % 1440,
 }));
 
-export function findDemoFlights(query, filter) {
-  return demoFlights.filter(flight => {
+export function findDemoFlights(query, filter, flights = demoFlights) {
+  return flights.filter(flight => {
     const outward = flight.from === query.from && flight.to === query.to;
     const reversed = flight.to === query.from && flight.from === query.to;
     if (!outward && !reversed) return false;
@@ -116,5 +116,7 @@ export function findDemoFlights(query, filter) {
       (!filter.plane || filter.plane === flight.plane);
   }).map(flight => flight.from === query.from ? flight : {
     ...flight, from: query.from, to: query.to, departure: flight.returnDeparture, arrival: flight.returnArrival,
+    returnDeparture: flight.departure, returnArrival: flight.arrival,
   });
 }
+

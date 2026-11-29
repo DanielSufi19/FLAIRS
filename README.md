@@ -1,19 +1,171 @@
-﻿# FLAIRS passenger home and filters
+# FLAIRS
 
-This source is based on the standalone authentication app in the FLAIRS repository. It adds the passenger home screen and the Filter, Carriers, Airports, Class, Stopover city, Exclude countries, and Plane Model screens.
+FLAIRS is a local flight-booking prototype with three roles. Passengers can search sample flights, receive recommendations, and make demo bookings. Staff manage schedules and seats. Managers review booking reports and preference trends.
 
-## Run in VS Code
+## 1. Check the requirements
 
-Open this folder in VS Code and use Node.js 24. In the VS Code terminal, run:
+| Requirement | What you need |
+| --- | --- |
+| Node.js | **Node.js 24.x**. On Windows, select the 24.x Windows installer from the [official Node.js downloads](https://nodejs.org/en/download). |
+| npm | Included with the standard Node.js installer. npm installs the frontend dependencies and runs the build. |
+| Browser | A modern browser such as Chrome, Edge, or Firefox. |
+| Network | Internet access for the initial dependency installation. The built app runs locally. |
+| Project location | A folder you can write to. FLAIRS needs to create build files and update its local database. |
+| Editor | VS Code is optional. You can also use Windows PowerShell or another terminal. |
 
-    npm install
-    npm run build
-    npm start
+FLAIRS uses the SQLite module built into Node.js. It creates its database automatically. You can keep the project in an XAMPP folder, but the app runs on Node.js and does not need Apache, MySQL, MariaDB, phpMyAdmin, or a separate SQLite installation.
 
-Open http://127.0.0.1:3000. Register a test account and log in. The server opens the passenger home screen after login. Re-run the build after changing the React source in src/flight-search.
+## 2. Open the project folder
 
-## Try the filters
+Extract the full FLAIRS project if you received it as a ZIP. In VS Code, choose **File → Open Folder** and open the folder containing **`package.json`**, `package-lock.json`, `src`, and `flairs-auth`. Open **Terminal → New Terminal**.
 
-The initial search is Kuala Lumpur to Shanghai. Search shows illustrative flights under the current criteria. For example, open the funnel, select Carriers, choose AirAsia, apply that selection, apply the main filter, and search. Clear on the main Filter screen restores the design defaults. Class and Plane Model apply their respective choices immediately and return to Filter.
+If your copy is in XAMPP, the PowerShell command is:
 
-The flight data, fares, and recommendations are local examples. The interface has no live airline integration. Login accounts remain in the existing local SQLite database under flairs-auth.
+```powershell
+cd "C:\xampp\htdocs\FLAIRS"
+```
+
+Use your actual location if it differs. Run project commands from this folder. If the terminal prompt ends in `FLAIRS\flairs-auth`, run `cd ..` first.
+
+Check that Node.js and npm are available:
+
+```powershell
+node --version
+npm --version
+```
+
+The Node.js version should begin with `v24.`. If PowerShell blocks the `npm.ps1` script, use `npm.cmd` in place of `npm` in the commands below.
+
+## 3. Install, build, and start
+
+Run the commands one at a time:
+
+```powershell
+npm install
+npm run build
+npm start
+```
+
+1. **Install** downloads dependencies into `node_modules`.
+2. **Build** compiles the React frontend into `dist`.
+3. **Start** runs the Node.js server. Keep this terminal open while using the app. Press **Ctrl+C** to stop it.
+
+Once the terminal says FLAIRS is running, open [http://127.0.0.1:3000](http://127.0.0.1:3000). Start FLAIRS this way even when the files are under XAMPP. VS Code's **Go Live** serves static files, while FLAIRS needs its Node.js server for login, database writes, and bookings.
+
+### Run on a phone over Wi-Fi
+
+1. Connect the computer and phone to the same trusted Wi-Fi network.
+2. From the FLAIRS folder, stop any existing FLAIRS server with **Ctrl+C** and run:
+
+   ```powershell
+   npm run start:lan
+   ```
+
+3. Open the terminal's **Wi-Fi** address on your phone in Chrome or Safari.
+   You can still open [http://127.0.0.1:3000](http://127.0.0.1:3000) on the
+   computer at the same time. Use the same address throughout a session, or
+   sign in again when switching between localhost and the Wi-Fi address.
+
+If Windows Firewall asks whether to allow Node.js, allow access for **Private
+networks** on your trusted network. If the phone cannot connect, check that
+the devices are on the same Wi-Fi and that the network allows devices to
+communicate with one another. Guest networks may block those connections.
+The Wi-Fi address can change when you reconnect. For computer-only use,
+stop the LAN server and run `npm start`.
+
+The phone and computer share the same database. You can use the same passenger
+account on both devices. Keep the computer and server running during the test.
+
+## 4. Try each role
+
+### Passenger
+
+At the [passenger login page](http://127.0.0.1:3000), choose **Register new account**, create a test account, and log in. Complete the **Travel preferences** survey on your first login. From Home, search for a flight, choose an offer, and follow the demo checkout. Confirmed bookings appear in **My Trip**.
+
+### Staff and manager
+
+Operator accounts are created separately. In a second terminal, open the same project folder, then create the local test accounts you need:
+
+```powershell
+node flairs-auth/create-operator.mjs staff staff-demo
+node flairs-auth/create-operator.mjs manager manager-demo
+```
+
+Each command prints the admin ID and a generated password once. Save the password privately. If the ID already exists and you need a new test account, rerun the command with a different ID, such as `staff-demo-2`.
+
+Open [Admin Login](http://127.0.0.1:3000/operator-login.html). Use **Login as Staff** for the staff account or **Login as Manager** for the manager account.
+
+- **Staff** can add or edit schedules, update seat availability, and look up confirmed bookings.
+- **Managers** can view booking and revenue reports, export CSV, and inspect preference trends. To populate the reports, complete a demo booking as a passenger first.
+
+## 5. Run again or rebuild after changes
+
+- Run `npm start` for computer-only use, or `npm run start:lan` to use both your computer and phone over Wi-Fi.
+- After editing React or CSS under `src`, run `npm run build`, then refresh the browser.
+- After editing the server under `flairs-auth`, stop the running server with **Ctrl+C**, then restart with the same command you used before.
+- After dependency changes, run `npm install` and `npm run build` again.
+
+## 6. Database and demo data
+
+The app creates `flairs-auth/accounts.sqlite` on first start. This database stores passenger accounts, preferences, demo bookings, operator accounts, and changes to schedules and inventory. Stop FLAIRS before making a backup of the database. Keep backups and operator passwords out of Git. Rebuilding the frontend does not reset the database.
+
+Flight fares and schedules begin with sample data. Payments and email/SMS verification are simulated. Use test details when trying the project.
+
+## Troubleshooting
+
+| What you see | What to do |
+| --- | --- |
+| `node` or `npm` is not recognized | Install Node.js 24.x, close and reopen VS Code, then run the version checks again. |
+| PowerShell says script execution is disabled | Run `npm.cmd install`, `npm.cmd run build`, and `npm.cmd start`. |
+| npm cannot find `package.json` or a build script | Switch to the top-level FLAIRS folder before running npm. |
+| Login loads but Home shows a build error | From the project folder, run `npm run build`. Open the app through the Node.js address above and refresh. |
+| `EADDRINUSE` on port 3000 | Stop the old FLAIRS server in its terminal with **Ctrl+C**, then start again. To use a free port temporarily, follow the example below. |
+| Registration says FLAIRS encountered an error | Check the server terminal for details. If it says the database is read-only, make sure both the SQLite file and its containing `flairs-auth` folder are writable. If needed, run a copy of the project from a folder you own. Keep your existing database if you need its data. |
+| npm reports vulnerabilities after installing | Run `npm audit` to inspect the findings. Review dependency upgrades before applying them, especially changes that require `--force`. |
+| Admin ID or role is rejected | Check that you used the printed admin ID and password and clicked the matching role button. Passenger accounts use the passenger login page. |
+
+To run on a different port in PowerShell:
+
+```powershell
+$env:PORT = "3001"
+npm start
+```
+
+Open [http://127.0.0.1:3001](http://127.0.0.1:3001). For phone access on
+that port, use `npm run start:lan` in place of `npm start` and open the Wi-Fi
+address printed in the terminal. To return to port 3000, stop the server,
+run `Remove-Item Env:PORT` in the same terminal, then start FLAIRS again.
+
+## Optional OpenAI recommendations
+
+FLAIRS ranks destinations using saved survey answers, recent searches, and
+confirmed bookings. This works locally without API access. To let OpenAI
+rank the same available destinations, create a project API key through the
+[OpenAI API quickstart](https://developers.openai.com/api/docs/quickstart).
+
+If FLAIRS is running, stop it with Ctrl+C. In PowerShell in the FLAIRS folder,
+run these commands and paste your key at the masked prompt.
+
+```powershell
+$key = Read-Host "Paste your OpenAI API key" -AsSecureString
+$env:OPENAI_API_KEY = [System.Net.NetworkCredential]::new("", $key).Password
+Remove-Variable key
+npm start
+```
+
+To use OpenAI on your phone and computer, replace the last command with
+`npm run start:lan` in the same terminal. Open the Wi-Fi address on your phone.
+On the passenger Home screen, **AI-ranked for you** appears when OpenAI
+successfully ranks the recommendations.
+
+Keep the key private. Do not store it in Git, the README, or a Vite frontend
+variable. The key applies to this terminal and its server process. To turn
+OpenAI off, stop the server, run `Remove-Item Env:OPENAI_API_KEY`, and start
+FLAIRS again.
+
+The backend sends survey choices, recent route and fare preferences, confirmed
+booking summaries, and candidate destinations. It uses the default model
+`gpt-4.1-mini` unless the server's `OPENAI_RECOMMENDATION_MODEL` environment
+variable specifies another compatible model. API use may incur charges.
+The app checks the returned destination codes and reasons, uses its own
+fares and inventory, and falls back to local ranking during API errors.

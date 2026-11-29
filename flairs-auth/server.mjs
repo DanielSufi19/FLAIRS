@@ -1,11 +1,15 @@
 import { createServer } from 'node:http';
+import { networkInterfaces } from 'node:os';
 import { readFile } from 'node:fs/promises';
 import { randomBytes, scrypt, timingSafeEqual, createHmac } from 'node:crypto';
 import { promisify } from 'node:util';
 import { DatabaseSync } from 'node:sqlite';
 import { activities, budgets, destinationTypes } from '../src/travel-preferences/options.mjs';
 
-import { recommendDestinations } from '../src/flight-search/recommendations.mjs';
+import { createRecommendations } from './ai-recommendations.mjs';
+
+import { createCustomerHandler } from './customer.mjs';
+import { createOperations } from './operations.mjs';
 
 const deriveKey = promisify(scrypt);
 const db = new DatabaseSync(process.env.FLAIRS_DB || new URL('./accounts.sqlite', import.meta.url));
@@ -39,22 +43,26 @@ function needsTravelSurvey(passengerId) {
   return travelSurvey.get(passengerId)?.completed_at === null;
 }
 
+const findSessionAccount = db.prepare('SELECT password_hash FROM passenger WHERE id = ?');
 const findAccount = db.prepare('SELECT * FROM passenger WHERE email = ?');
 const addAccount = db.prepare('INSERT INTO passenger (email, salt, password_hash) VALUES (?, ?, ?) ON CONFLICT(email) DO NOTHING');
 const sessionKey = randomBytes(32);
 const fakeSalt = randomBytes(16).toString('hex');
 const sessionLifetime = 3600;
 const port = Number(process.env.PORT || 3000);
+const lan = process.argv.includes('--lan');
 
-function sign(value) {
-  return createHmac('sha256', sessionKey).update(value).digest('hex');
+function sign(value, passwordHash) {
+  return createHmac('sha256', sessionKey).update(value).update('.').update(passwordHash).digest('hex');
 }
 
 function sessionAccount(request) {
   const match = request.headers.cookie?.match(/(?:^|;\s*)flairs_session=(\d+\.\d+)\.([a-f0-9]{64})(?:;|$)/);
-  if (!match || !timingSafeEqual(Buffer.from(match[2]), Buffer.from(sign(match[1])))) return null;
+  if (!match) return null;
   const [id, expiry] = match[1].split('.');
-  return Date.now() < Number(expiry) ? id : null;
+  if (Date.now() >= Number(expiry)) return null;
+  const passenger = findSessionAccount.get(id);
+  return passenger && timingSafeEqual(Buffer.from(match[2]), Buffer.from(sign(match[1], passenger.password_hash))) ? id : null;
 }
 
 function json(response, status, data, headers = {}) {
@@ -118,7 +126,7 @@ async function authenticate(request, response, register) {
   }
   const session = account.id + '.' + (Date.now() + sessionLifetime * 1000);
   return json(response, 200, { message: 'You are logged in.' }, {
-    'Set-Cookie': 'flairs_session=' + session + '.' + sign(session) +
+    'Set-Cookie': 'flairs_session=' + session + '.' + sign(session, account.password_hash) +
       '; Path=/; HttpOnly; SameSite=Strict; Max-Age=' + sessionLifetime,
   });
 }
@@ -150,7 +158,14 @@ function redirect(response, location) {
   response.end();
 }
 
+const operations = createOperations(db, { sessionAccount, isSameOrigin, readDetails, json, deriveKey });
+const customer = createCustomerHandler(db, { sessionAccount, isSameOrigin, readDetails, json, deriveKey, operations });
+const recommendations = createRecommendations(db, operations);
+
 const files = new Map([
+  ['/operator-login.html', 'text/html; charset=utf-8'],
+  ['/operator-login.js', 'text/javascript; charset=utf-8'],
+  ['/operator-login.css', 'text/css; charset=utf-8'],
   ['/index.html', 'text/html; charset=utf-8'],
   ['/register.html', 'text/html; charset=utf-8'],
   ['/assets/roboto.ttf', 'font/ttf'],
@@ -173,16 +188,31 @@ createServer(async (request, response) => {
     if (request.method === 'GET' && path === '/api/recommendations') {
       const id = sessionAccount(request);
       if (!id) return json(response, 401, { message: 'Log in to view recommendations.' });
-      const saved = travelSurvey.get(id)?.answers_json;
-      return json(response, 200, { destinations: recommendDestinations(saved ? JSON.parse(saved) : null) });
+      const day = new URL(request.url, 'http://localhost').searchParams.get('day');
+      return json(response, 200, await recommendations.get(id, day));
     }
+    if (path === '/api/customer' || path.startsWith('/api/customer/')) {
+      return await customer(request, response, path);
+    }
+    if (path === '/api/flights/search' || path === '/api/operator' || path.startsWith('/api/operator/'))
+      return await operations.handler(request, response, path, recommendations.logSearch);
+    const operatorPage = /^\/operator\/(staff|manager)(?:\/[a-zA-Z0-9% -]+)*\/?$/.exec(path);
+    if (request.method === 'GET' && operatorPage) {
+      const operator = operations.operatorSession(request);
+      if (!operator) return redirect(response, '/operator-login.html');
+      if (operator.role !== operatorPage[1]) return redirect(response, '/operator/' + operator.role);
+      const page = await readFile(new URL('../dist/index.html', import.meta.url));
+      response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      return response.end(page);
+    }
+    const customerPage = /^\/customer(?:\/[a-zA-Z0-9-]+)*\/?$/.test(path);
     const surveyPage = path === '/travel-preferences' || path === '/travel-preferences/';
     const homePage = /^\/home(?:\/filters(?:\/[a-z-]+)?)?\/?$/.test(path);
-    if (request.method === 'GET' && (homePage || surveyPage)) {
+    if (request.method === 'GET' && (homePage || surveyPage || customerPage)) {
       const id = sessionAccount(request);
       if (!id) return redirect(response, '/');
       const pending = needsTravelSurvey(id);
-      if (homePage && pending) return redirect(response, '/travel-preferences');
+      if ((homePage || customerPage) && pending) return redirect(response, '/travel-preferences');
       if (surveyPage && !pending) return redirect(response, '/home');
       let page;
       try {
@@ -221,4 +251,15 @@ createServer(async (request, response) => {
     console.error(error.message);
     return json(response, 500, { message: 'FLAIRS encountered an error. Try again.' });
   }
-}).listen(port, '127.0.0.1', () => console.log('FLAIRS is running at http://127.0.0.1:' + port));
+}).listen(port, lan ? '0.0.0.0' : '127.0.0.1', () => {
+  console.log('FLAIRS is running at http://127.0.0.1:' + port);
+  if (lan) {
+    for (const [name, addresses] of Object.entries(networkInterfaces())) {
+      for (const entry of addresses) {
+        if (entry.family === 'IPv4' && !entry.internal) {
+          console.log(name + ': http://' + entry.address + ':' + port);
+        }
+      }
+    }
+  }
+});

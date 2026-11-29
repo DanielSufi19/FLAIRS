@@ -1,17 +1,12 @@
 const form = document.querySelector('.auth-form');
 const status = document.querySelector('#status');
 const submit = form.querySelector('.submit');
-const staff = document.querySelector('.staff');
 const mode = form.dataset.mode;
 
 function showMessage(message, error = false) {
   status.textContent = message;
   status.classList.toggle('error', error);
 }
-
-staff?.addEventListener('click', () => {
-  showMessage('This version supports passenger login only.');
-});
 
 if (mode === 'login' && sessionStorage.getItem('flairs.registrationComplete')) {
   sessionStorage.removeItem('flairs.registrationComplete');

@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
-import { airports, clock, defaultFilters, filterPages, findDemoFlights, priceBounds } from "./data.js";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { airports, clock, defaultFilters, filterPages, priceBounds } from "./data.js";
 import { recommendDestinations } from "./recommendations.mjs";
+import SearchDialog from "../customer/SearchDialog.jsx";
+import { CustomerTabs } from "../customer/shared.jsx";
 import "./flight-search.css";
 
 const artwork = import.meta.glob("../assets/flight-search/*", { eager: true, import: "default", query: "?url" });
@@ -9,7 +11,7 @@ function asset(page, name, extension = "svg") {
   return artwork["../assets/flight-search/" + page + "-img" + name + "." + extension];
 }
 
-function Icon({ page = "home", name, className }) {
+export function Icon({ page = "home", name, className }) {
   return <img src={asset(page, name)} alt="" className={className} />;
 }
 
@@ -169,29 +171,31 @@ const photoCredits = {
   BKI: "sussexbirder",
 };
 
-function RecommendationCards({ onSelect }) {
-  const [destinations, setDestinations] = useState(null);
+function RecommendationCards({ day, onSelect }) {
+  const [recommendations, setRecommendations] = useState(null);
+  const destinations = recommendations?.destinations;
 
   useEffect(() => {
     const request = new AbortController();
+    setRecommendations(null);
     async function load() {
       try {
-        const response = await fetch("/api/recommendations", { signal: request.signal });
+        const response = await fetch("/api/recommendations?day=" + encodeURIComponent(day), { signal: request.signal });
         if (!response.ok) throw new Error("Could not load recommendations.");
         const result = await response.json();
-        if (!request.signal.aborted) setDestinations(result.destinations);
+        if (!request.signal.aborted) setRecommendations(result);
       } catch {
-        if (!request.signal.aborted) setDestinations(recommendDestinations(null));
+        if (!request.signal.aborted) setRecommendations({ destinations: recommendDestinations(null), source: "local" });
       }
     }
     load();
     return () => request.abort();
-  }, []);
+  }, [day]);
 
   return <section className="fs-recommendations">
     <h2>Recommendations</h2>
-    <p className="fs-recommendation-note">Sample one-way fares from Kuala Lumpur</p>
-    {destinations === null ? <p className="fs-recommendation-note" role="status">Loading destinations…</p> :
+    <p className="fs-recommendation-note">Sample one-way fares from Kuala Lumpur{recommendations?.source === "openai" && " · AI-ranked for you"}</p>
+    {!destinations ? <p className="fs-recommendation-note" role="status">Loading destinations…</p> : !destinations.length ? <p className="fs-recommendation-note">No sample destinations are available on this date.</p> :
       <div className="fs-cards">
         {destinations.map(({ code, name, fare, reason }) => <button type="button" key={code} onClick={() => onSelect(code)}>
           <img src={recommendationImages[code]} alt="" decoding="async" />
@@ -212,104 +216,87 @@ function futureDate(days) {
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
 }
 
-function DateField({ label, value, min, onChange, icon }) {
-  const caption = value ? new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric" })
+function DateField({ label, value, onClick, icon }) {
+  const caption = value ? new Intl.DateTimeFormat("en-MY", { weekday: "short", month: "short", day: "numeric" })
     .format(new Date(value + "T12:00:00")) : "Choose date";
-  return <label className={"fs-field fs-date" + (icon ? " fs-depart" : "")}>
+  return <button type="button" aria-label={label} onClick={onClick}
+    className={"fs-field fs-date" + (icon ? " fs-depart" : "")}>
     {icon && <Icon name="Event24Px" />}
     <span><small>{label === "Return date" ? "Return" : label}</small><strong>{caption}</strong></span>
-    <input type="date" aria-label={label} min={min} value={value} onChange={event => onChange(event.target.value)} required />
-  </label>;
+  </button>;
 }
 
-function AirportField({ label, code, onChange }) {
-  return <label className={"fs-field fs-airport fs-" + label.toLowerCase()}>
+function AirportField({ label, code, onClick }) {
+  return <button type="button" className={"fs-field fs-airport fs-" + label.toLowerCase()} onClick={onClick}>
     <small>{label}</small><strong>{airports[code][0]}</strong><b>{code}</b>
-    <select aria-label={label} value={code} onChange={event => onChange(event.target.value)}>
-      {Object.entries(airports).map(([key, [city]]) => <option key={key} value={key}>{city} ({key})</option>)}
-    </select>
-  </label>;
+  </button>;
 }
 
-function HomeScreen({ query, setQuery, onFilter, onSearch, results, error }) {
-  const [showTravelers, setShowTravelers] = useState(false);
-  const update = (key, value) => setQuery({ ...query, [key]: value });
+function HomeScreen({ query, setQuery, onFilter, onSearch, error }) {
+  const [dialog, setDialog] = useState("");
   return <>
     <StatusBar />
-    <div className="fs-avatar" aria-hidden="true">
+    <Link to="/customer/profile" className="fs-avatar" aria-label="My profile">
       <Icon name="Mask" />
       <img src={asset("home", "WhereIsPykh3VfugHp3RoUnsplash1", "png")} alt="" />
-    </div>
+    </Link>
     <form className="fs-search-form" onSubmit={event => { event.preventDefault(); onSearch(); }}>
       <div className="fs-toolbar">
-        <label className="fs-trip"><Icon name="Icswap" /><span>{query.trip === "return" ? "Return" : "One way"}</span>
-          <select aria-label="Trip type" value={query.trip} onChange={event => update("trip", event.target.value)}>
-            <option value="return">Return</option><option value="one-way">One way</option>
-          </select>
-        </label>
+        <button type="button" className="fs-trip" aria-label="Flight type" onClick={() => setDialog("trip")}>
+          <Icon name="Icswap" /><span>{query.trip === "return" ? "Return" : "One way"}</span>
+        </button>
         <div className="fs-traveler-control">
-          <button type="button" className="fs-travelers" aria-label="Passengers and bags" aria-expanded={showTravelers}
-            onClick={() => setShowTravelers(!showTravelers)}>
+          <button type="button" className="fs-travelers" aria-label="Passengers and bags" onClick={() => setDialog("travelers")}>
             <span><Icon name="Peoples" />{query.adults}</span>
-            <span><Icon name="Childfriendly" />{query.children}</span>
+            <span><Icon name="Childfriendly" />{query.children + (query.infants || 0)}</span>
             <span><Icon name="BagFill" />{query.bags}</span>
           </button>
-          {showTravelers && <div className="fs-traveler-panel">
-            {[["Adults", "adults", 1], ["Children", "children", 0], ["Bags", "bags", 0]].map(([label, key, min]) =>
-              <label key={key}>{label}
-                <select aria-label={label} value={query[key]} onChange={event => update(key, Number(event.target.value))}>
-                  {Array.from({ length: 10 - min }, (_, index) => index + min).map(value => <option key={value}>{value}</option>)}
-                </select>
-              </label>)}
-          </div>}
         </div>
         <button type="button" className="fs-funnel" aria-label="Open search filters" onClick={onFilter}>
           <span aria-hidden="true" />
         </button>
       </div>
       <div className="fs-route">
-        <AirportField label="From" code={query.from} onChange={value => update("from", value)} />
-        <AirportField label="To" code={query.to} onChange={value => update("to", value)} />
+        <AirportField label="From" code={query.from} onClick={() => setDialog("from")} />
+        <AirportField label="To" code={query.to} onClick={() => setDialog("to")} />
         <button type="button" className="fs-swap" aria-label="Swap airports"
           onClick={() => setQuery({ ...query, from: query.to, to: query.from })}>
           <Icon name="Inverse" /><Icon name="SwapHoriz24Px" />
         </button>
       </div>
       <div className="fs-dates" data-one-way={query.trip === "one-way"}>
-        <DateField label="Depart" value={query.depart} min={futureDate(0)} icon
-          onChange={value => setQuery({ ...query, depart: value, returnDate: query.returnDate < value ? value : query.returnDate })} />
-        {query.trip === "return" && <DateField label="Return date" value={query.returnDate} min={query.depart} onChange={value => update("returnDate", value)} />}
+        <DateField label="Depart" value={query.depart} icon onClick={() => setDialog("dates")} />
+        {query.trip === "return" && <DateField label="Return date" value={query.returnDate} onClick={() => setDialog("dates")} />}
       </div>
       <button type="submit" className="fs-search">Search</button>
       {error && <p className="fs-error" role="alert">{error}</p>}
     </form>
-    {results && <section className="fs-results" aria-live="polite">
-      <h2>Sample flights</h2>
-      <small>{results.query.from} â†’ {results.query.to} Â· {results.query.depart}{results.query.trip === "return" ? " â€“ " + results.query.returnDate : ""}</small>
-      {!results.flights.length && <p>No sample flights match. Try changing your route or filters.</p>}
-      {results.flights.map(flight => <article key={flight.number}>
-        <strong>{flight.carrier}</strong><b>RM {flight.price}</b>
-        <span>{flight.from} {clock(flight.departure)} â†’ {flight.to} {clock(flight.arrival)}</span><small>{flight.stops ? flight.stops + (flight.stops === 1 ? " stop" : " stops") : "Nonstop"} Â· {flight.cabin}</small>
-      </article>)}
-    </section>}
-    <RecommendationCards onSelect={code => setQuery({ ...query, trip: "one-way", from: "KUL", to: code })} />
-    <div className="fs-tabs" aria-hidden="true">
-      <Icon name="Bar" className="fs-tab-background" />
-      {["Search24Px", "ExploreBlack48Dp", "Luggage24Px", "PermIdentity24Px"].map(name => <Icon key={name} name={name} />)}
-      <span className="fs-home-indicator" />
-    </div>
+    <RecommendationCards day={query.depart} onSelect={code => setQuery({ ...query, trip: "one-way", from: "KUL", to: code })} />
+    <CustomerTabs />
+    {dialog && <SearchDialog kind={dialog} query={query} onClose={() => setDialog("")}
+      onSave={value => { setQuery(value); setDialog(""); }} />}
   </>;
 }
 
+function readSearchSetting(key) {
+  try { return JSON.parse(sessionStorage.getItem(key)); } catch { return null; }
+}
+
 export default function FlightSearch() {
-  const { pathname, state } = useLocation();
+  const { pathname, state, search: urlSearch } = useLocation();
   const navigate = useNavigate();
-  const [query, setQuery] = useState(() => ({
-    trip: "return", from: "KUL", to: "PVG", depart: futureDate(7), returnDate: futureDate(11), adults: 2, children: 0, bags: 0,
-  }));
-  const [applied, setApplied] = useState(defaultFilters);
-  const [draft, setDraft] = useState(defaultFilters);
-  const [results, setResults] = useState(null);
+  const [query, setQuery] = useState(() => {
+    const stored = readSearchSetting("flairs.home-search");
+    const initial = stored?.depart >= futureDate(0) && airports[stored.from] && airports[stored.to] ? stored :
+      { trip: "return", from: "KUL", to: "PVG", depart: futureDate(7), returnDate: futureDate(11), adults: 2, children: 0, infants: 0, bags: 0 };
+    const destination = new URLSearchParams(urlSearch).get("destination");
+    return Object.hasOwn(airports, destination) && destination !== "KUL" ?
+      { ...initial, trip: "one-way", from: "KUL", to: destination } : initial;
+  });
+  const [applied, setApplied] = useState(() => ({ ...defaultFilters, ...readSearchSetting("flairs.flight-filters") }));
+  const [draft, setDraft] = useState(applied);
+  useEffect(() => { sessionStorage.setItem("flairs.home-search", JSON.stringify(query)); }, [query]);
+  useEffect(() => { sessionStorage.setItem("flairs.flight-filters", JSON.stringify(applied)); }, [applied]);
   const [error, setError] = useState("");
   const parts = pathname.split("/").filter(Boolean);
   const root = "/" + parts[0];
@@ -323,14 +310,26 @@ export default function FlightSearch() {
     else navigate(target, { replace: true });
   }
 
-  function search() {
+  async function search(filters = applied) {
     if (query.from === query.to) {
       setError("Choose different departure and arrival airports.");
-      setResults(null);
       return;
     }
     setError("");
-    setResults({ query, flights: findDemoFlights(query, applied) });
+    try {
+      const response = await fetch("/api/flights/search", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query, filters }),
+      });
+      if (response.status === 401) { window.location.replace("/"); return; }
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message);
+      const result = { query, flights: data.flights };
+      sessionStorage.setItem("flairs.search-results", JSON.stringify(result));
+      navigate("/customer/results", { state: { search: result } });
+    } catch (error) {
+      setError(error.message || "Flight search is temporarily unavailable.");
+      if (filtersOpen) navigate(root, { replace:true });
+    }
   }
 
   return <main className={"flight-shell " + (filtersOpen ? "fs-filter-view" : "fs-home-view")}>
@@ -339,10 +338,10 @@ export default function FlightSearch() {
       onApply={values => { setDraft({ ...draft, ...values }); closePage(filterPath, state?.fromFilter); }} /> :
       filtersOpen ? <FilterScreen filters={draft} setFilters={setDraft}
         onOpen={name => navigate(filterPath + "/" + name, { state: { fromFilter: true } })}
-        onBack={() => { setDraft(applied); closePage(root, state?.fromHome); }}
-        onApply={() => { setApplied(draft); setResults(null); closePage(root, state?.fromHome); }} /> :
-        <HomeScreen query={query} setQuery={value => { setQuery(value); setError(""); setResults(null); }}
-          results={results} error={error} onSearch={search}
+        onBack={() => { setDraft(applied); closePage(state?.returnToResults ? "/customer/results" : root, state?.fromHome || state?.returnToResults); }}
+        onApply={() => { setApplied(draft); if (state?.returnToResults && query.from !== query.to) search(draft); else closePage(root, state?.fromHome); }} /> :
+        <HomeScreen query={query} setQuery={value => { setQuery(value); setError(""); }}
+          error={error} onSearch={search}
           onFilter={() => { setDraft(applied); navigate(filterPath, { state: { fromHome: true } }); }} />}
   </main>;
 }

@@ -1,4 +1,4 @@
-﻿import { activities, destinationTypes } from "../travel-preferences/options.mjs";
+import { activities, destinationTypes } from "../travel-preferences/options.mjs";
 
 export const recommendationFares = {
   JFK: 4200, HND: 3500, LHR: 3700, LGK: 189, PEN: 159, BKI: 329,
@@ -21,21 +21,35 @@ function describeMatch(type, interest, fitsBudget) {
   return fitsBudget ? "Within your flight budget" : "";
 }
 
-export function recommendDestinations(preferences) {
-  const limit = Object.hasOwn(budgetLimit, preferences?.budget) ? budgetLimit[preferences.budget] : undefined;
-
-  return destinations.map(destination => {
+export function candidatesFor(preferences, {searches=[],bookings=[],fares}={}) {
+  const markedBudget=searches.find(item=>item.maxPrice<5000);
+  const surveyLimit = Object.hasOwn(budgetLimit, preferences?.budget) ? budgetLimit[preferences.budget] : undefined;
+  const limit=markedBudget?.maxPrice??surveyLimit;
+  return destinations.flatMap(destination => {
     const { code, name, types, interests } = destination;
-    const fare = recommendationFares[code];
-    const typeMatches = types.filter(type => preferences?.destinations?.includes(type));
-    const interestMatches = interests.filter(interest => preferences?.interests?.includes(interest));
-    const fitsBudget = limit !== undefined && fare <= limit;
-    const budgetScore = limit === undefined ? 0 : fitsBudget ? 7 : -16;
-    return {
-      code, name, fare,
-      score: 8 * typeMatches.length + 3 * interestMatches.length + budgetScore,
-      reason: describeMatch(typeMatches[0], interestMatches[0], fitsBudget),
+    const offer=fares?.[code];
+    if(fares && !offer)return [];
+    const fare=offer?.fare ?? recommendationFares[code];
+    const typeMatches=types.filter(type=>preferences?.destinations?.includes(type));
+    const interestMatches=interests.filter(interest=>preferences?.interests?.includes(interest));
+    const searched=searches.reduce((sum,item,index)=>sum+(item.destination===code ? index<5?2:1 : 0),0);
+    const booked=bookings.reduce((sum,item,index)=>sum+(item.destination===code ? index<4?2:1 : 0),0);
+    const fitsBudget=limit!==undefined && fare<=limit && (!markedBudget || fare>=markedBudget.minPrice);
+    const budgetScore=limit===undefined ? 0 : fitsBudget ? 7 : fare>limit ? -16 : 0;
+    const reasonOptions={
+      ...(booked?{booking:"Based on your confirmed trips"}:{}),
+      ...(searched?{search:"Based on your recent searches"}:{}),
+      ...(typeMatches.length||interestMatches.length?{survey:describeMatch(typeMatches[0],interestMatches[0],false)}:{}),
+      ...(fitsBudget?{budget:"Within your flight budget"}:{}),
+      general:"",
     };
-  }).sort((a, b) => b.score - a.score).slice(0, 3)
-    .map(({ code, name, fare, reason }) => ({ code, name, fare, reason }));
+    const {booking,search,survey,budget}=reasonOptions;
+    return [{code,name,fare,types,interests,cabins:offer?.cabins||[],reasonOptions,
+      score:8*typeMatches.length + 3*interestMatches.length + 6*Math.min(searched,8) + 12*Math.min(booked,8) + budgetScore,
+      reason:booking||search||survey||budget||""}];
+  }).sort((a,b)=>b.score-a.score);
+}
+
+export function recommendDestinations(preferences) {
+  return candidatesFor(preferences).slice(0,3).map(({code,name,fare,reason})=>({code,name,fare,reason}));
 }
