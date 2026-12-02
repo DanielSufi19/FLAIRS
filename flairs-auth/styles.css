@@ -1,4 +1,4 @@
-﻿@font-face { font-family: Roboto; src: url("assets/roboto.ttf") format("truetype"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: Roboto; src: url("assets/roboto.ttf") format("truetype"); font-weight: 100 900; font-display: swap; }
 :root {
   font: 15px Roboto, Arial, sans-serif;
   color: #34343d;
@@ -30,16 +30,7 @@ body { margin: 0; }
   left: 50%;
   translate: -50% 0;
 }
-.illustration img, .clock, h1 { position: absolute; }
-.clock {
-  top: 16px;
-  left: 21px;
-  width: 54px;
-  text-align: center;
-  font-size: 14px;
-  font-weight: 900;
-  color: white;
-}
+.illustration img, h1 { position: absolute; }
 h1 {
   top: 334px;
   inset-inline: 0;
@@ -115,10 +106,7 @@ footer a { margin-inline-start: 14px; }
 
 @media (max-width: 374px) {
   .illustration { left: 0; translate: none; width: 100%; }
-  .illustration img[src$="-imgBattery.svg"] { left: auto !important; right: 14.67px; }
-  .illustration img[src$="-imgWifi.svg"] { left: auto !important; right: 44.02px; }
-  .illustration img[src$="-imgCellularConnection.svg"] { left: auto !important; right: 64.35px; }
-  .illustration img:not([src$="-imgBattery.svg"], [src$="-imgWifi.svg"], [src$="-imgCellularConnection.svg"]) {
+  .illustration img {
     translate: calc((100vw - 375px) / 2) 0;
   }
 }

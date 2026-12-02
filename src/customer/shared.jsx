@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "react-router-dom";
-import { Icon, StatusBar } from "../flight-search/FlightSearch.jsx";
+import { Icon } from "../flight-search/FlightSearch.jsx";
 
 export const money = value => "RM " + Number(value).toLocaleString("en-MY", { maximumFractionDigits: 2 });
 export const showDate = value => value ? new Intl.DateTimeFormat("en-MY", {
@@ -23,7 +23,6 @@ export function Screen({ title, children, back, tab, action }) {
   const navigate = useNavigate();
   return <main className="flight-shell customer">
     <header className="customer-header">
-      <StatusBar />
       <div className="customer-title">
         {back && <button type="button" aria-label="Go back" onClick={() => typeof back === "function" ? back() : navigate(back)}>
           <Icon page="filter" name="PinLeft" />

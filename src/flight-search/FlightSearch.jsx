@@ -15,16 +15,8 @@ export function Icon({ page = "home", name, className }) {
   return <img src={asset(page, name)} alt="" className={className} />;
 }
 
-export function StatusBar({ page = "home" }) {
-  return <div className="fs-status" aria-hidden="true">
-    <b>9:41</b>
-    <span><Icon page={page} name="CellularConnection" /><Icon page={page} name="Wifi" /><Icon page={page} name="Battery" /></span>
-  </div>;
-}
-
 function Header({ page, title, onBack, onClear }) {
   return <header className="fs-header">
-    <StatusBar page={page} />
     <div className="fs-titlebar" style={{ backgroundImage: "url(" + asset(page, "IPhoneXBarsNavigationNavigationBar1Action") + ")" }}>
       <button type="button" aria-label="Go back" onClick={onBack}><Icon page={page} name="PinLeft" /></button>
       <h1>{title}</h1>
@@ -236,7 +228,6 @@ function AirportField({ label, code, onClick }) {
 function HomeScreen({ query, setQuery, onFilter, onSearch, error }) {
   const [dialog, setDialog] = useState("");
   return <>
-    <StatusBar />
     <Link to="/customer/profile" className="fs-avatar" aria-label="My profile">
       <Icon name="Mask" />
       <img src={asset("home", "WhereIsPykh3VfugHp3RoUnsplash1", "png")} alt="" />

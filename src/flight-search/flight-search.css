@@ -29,9 +29,6 @@
 .flight-shell h2 { font-size: 16px; font-weight: 800; }
 .flight-shell small { color: var(--fs-muted); }
 .flight-shell img { display: block; }
-.fs-status { height: 44px; flex: 0 0 44px; padding: 0 15px 0 34px; display: flex; align-items: center; justify-content: space-between; }
-.fs-status span { display: flex; align-items: center; gap: 5px; }
-.fs-status img { max-height: 12px; }
 .fs-home-view { min-height: max(852px, 100dvh); }
 .fs-avatar { position: relative; width: 40px; height: 40px; border-radius: 50%; overflow: hidden; margin: 6px 16px 0 auto; background: white; }
 .fs-avatar img + img { position: absolute; inset: -3px auto auto -9px; }

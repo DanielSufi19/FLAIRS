@@ -1,6 +1,5 @@
-﻿import { useState } from "react";
+import { useState } from "react";
 import { activities, budgets, destinationTypes } from "./options.mjs";
-import { StatusBar } from "../flight-search/FlightSearch.jsx";
 import "./survey.css";
 
 function ChoiceGroup({ title, hint, options, selection, onChange, single = false }) {
@@ -69,7 +68,6 @@ export default function TravelSurvey() {
 
   return <main className="flight-shell survey">
     <header className="survey-header">
-      <StatusBar />
       <div>
         <h1>Travel preferences</h1>
         <p>Tell us what you enjoy so we can suggest trips that suit you.</p>
