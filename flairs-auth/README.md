@@ -18,8 +18,9 @@ From the FLAIRS folder, create a local test admin ID for each role you need.
     node flairs-auth/create-operator.mjs manager manager-demo
 
 Each command prints its generated password once. Keep the password outside Git.
-Open the passenger login page and select Staff/Manager Login, then choose the
-button for the matching role. Operator accounts are separate from passenger sign-up.
+Open the passenger login page and select Staff/Manager Login. Enter your admin ID
+and password, then select Login to open the homepage for your assigned role.
+Operator accounts are separate from passenger sign-up.
 
 Staff can add, edit, and remove schedules, update capacity or available seats
 by date, direction, and cabin, and search confirmed bookings. The app prevents

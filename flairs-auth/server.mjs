@@ -35,8 +35,8 @@ db.exec(`
 const travelSurvey = db.prepare('SELECT completed_at, answers_json FROM passenger_travel_preferences WHERE passenger_id = ?');
 const completeSurvey = db.prepare(`
   UPDATE passenger_travel_preferences
-  SET answers_json = ?, completed_at = CURRENT_TIMESTAMP
-  WHERE passenger_id = ? AND completed_at IS NULL
+  SET answers_json = ?, completed_at = COALESCE(completed_at, CURRENT_TIMESTAMP)
+  WHERE passenger_id = ?
 `);
 
 function needsTravelSurvey(passengerId) {
@@ -140,16 +140,16 @@ async function saveTravelPreferences(request, response) {
   if (!isSameOrigin(request)) return json(response, 403, { message: 'Open FLAIRS directly to save your preferences.' });
   const id = sessionAccount(request);
   if (!id) return json(response, 401, { message: 'Log in to save your preferences.' });
-  if (!needsTravelSurvey(id)) return json(response, 200, { saved: true });
 
-  const { destinations, interests, budget } = await readDetails(request) ?? {};
+  const { destinations, interests, budget, useSearchHistory = true, useBookingHistory = true } = await readDetails(request) ?? {};
   if (!validChoices(destinations, destinationTypes, 1) ||
       (destinations.includes('anything') && destinations.length > 1) ||
-      !validChoices(interests, activities) || typeof budget !== 'string' || !Object.hasOwn(budgets, budget)) {
+      !validChoices(interests, activities) || typeof useSearchHistory !== 'boolean' ||
+      typeof useBookingHistory !== 'boolean' || typeof budget !== 'string' || !Object.hasOwn(budgets, budget)) {
     return json(response, 400, { message: 'Choose valid travel preferences and try again.' });
   }
 
-  completeSurvey.run(JSON.stringify({ destinations, interests, budget }), id);
+  completeSurvey.run(JSON.stringify({ destinations, interests, budget, useSearchHistory, useBookingHistory }), id);
   return json(response, 200, { saved: true });
 }
 
@@ -182,6 +182,11 @@ createServer(async (request, response) => {
     if (request.method === 'GET' && path === '/api/session') {
       return json(response, 200, { signedIn: Boolean(sessionAccount(request)) });
     }
+    if (request.method === 'GET' && path === '/api/travel-preferences') {
+      const id = sessionAccount(request);
+      if (!id) return json(response, 401, { message: 'Log in to view your preferences.' });
+      return json(response, 200, JSON.parse(travelSurvey.get(id)?.answers_json || '{}'));
+    }
     if (request.method === 'POST' && path === '/api/travel-preferences') {
       return await saveTravelPreferences(request, response);
     }
@@ -210,9 +215,11 @@ createServer(async (request, response) => {
     const homePage = /^\/home(?:\/filters(?:\/[a-z-]+)?)?\/?$/.test(path);
     if (request.method === 'GET' && (homePage || surveyPage || customerPage)) {
       const id = sessionAccount(request);
-      if (!id) return redirect(response, '/');
+      const groupInvite = /^\/customer\/groups\/([a-f0-9]{32})\/?$/.exec(path)?.[1];
+      if (!id) return redirect(response, groupInvite ? '/?shortlist=' + groupInvite : '/');
       const pending = needsTravelSurvey(id);
-      if ((homePage || customerPage) && pending) return redirect(response, '/travel-preferences');
+      if ((homePage || customerPage) && pending)
+        return redirect(response, '/travel-preferences' + (groupInvite ? '?shortlist=' + groupInvite : ''));
       if (surveyPage && !pending) return redirect(response, '/home');
       let page;
       try {

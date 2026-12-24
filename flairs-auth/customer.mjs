@@ -1,6 +1,9 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { airports, defaultFilters } from "../src/flight-search/data.js";
 
+import { bagFee } from "../src/customer/flight-planning.mjs";
+import { createGroupHandler } from "./flight-groups.mjs";
+
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 const text = (value, max = 100) => typeof value === "string" ? value.trim().slice(0, max) : "";
@@ -21,6 +24,9 @@ export function createCustomerHandler(db, { sessionAccount, isSameOrigin, readDe
   const account = db.prepare("SELECT email, salt, password_hash FROM passenger WHERE id = ?");
   const changePassword = db.prepare("UPDATE passenger SET salt = ?, password_hash = ? WHERE id = ? AND password_hash = ?");
   const remove = db.prepare("DELETE FROM passenger WHERE id = ? AND password_hash = ?");
+  const survey = db.prepare("SELECT answers_json FROM passenger_travel_preferences WHERE passenger_id = ?");
+  const lookup = operations.availableFlights;
+  const groups = createGroupHandler(db, payload => findOffer(payload, lookup), query => flightsFor(query, lookup));
   const signOut = { "Set-Cookie": "flairs_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0" };
 
   return async function customer(request, response, path) {
@@ -37,10 +43,24 @@ export function createCustomerHandler(db, { sessionAccount, isSameOrigin, readDe
     if (!user) return json(response, 401, { message: "Please log in again." });
     const row = load.get(id);
     const state = row ? JSON.parse(row.data) : { profile: {}, settings: {}, passengers: [], bookings: [], saved: [], cards: [], read: [] };
-    const result = () => ({ ...state, email: user.email });
+    const result = () => ({ ...state, email: user.email,
+      travelBudget: JSON.parse(survey.get(id)?.answers_json || "{}")?.budget || null });
     const fail = (message, status = 400) => json(response, status, { message });
 
     if (request.method === "GET" && path === "/api/customer") return json(response, 200, result());
+    if (path === "/api/customer/groups" || path.startsWith("/api/customer/groups/"))
+      return groups(request.method, path, id, payload, (status, data) => json(response, status, data));
+    if (request.method === "GET" && path === "/api/customer/saved-status") {
+      return json(response, 200, { items: state.saved.map(item => {
+        if (item.query.depart < today()) return { key: item.key, expired: true };
+        const flights = flightsFor(item.query, lookup);
+        const current = flights.find(flight => flight.number === item.flight.number);
+        const alternatives = flights.filter(flight => flight.number !== item.flight.number)
+          .sort((a, b) => Math.abs(a.departure - item.flight.departure) - Math.abs(b.departure - item.flight.departure) ||
+            Math.abs(a.price - item.flight.price) - Math.abs(b.price - item.flight.price));
+        return { key: item.key, current: current ?? null, alternative: alternatives[0] ?? null };
+      }) });
+    }
     if (!payload || request.method !== "POST") return fail("Page not found.", 404);
 
     if (path === "/api/customer/password" || path === "/api/customer/delete") {
@@ -84,10 +104,15 @@ export function createCustomerHandler(db, { sessionAccount, isSameOrigin, readDe
         return fail("Choose a valid setting.");
       state.settings[key] = value;
     } else if (path.endsWith("/passenger")) {
-      const first = text(payload.first, 60), last = text(payload.last, 60);
-      if (!first || !last || !date(payload.birth) || payload.birth > today() || !text(payload.nationality, 60))
+      let fullName = text(payload.fullName, 100);
+      if (!Object.hasOwn(payload, "fullName")) {
+        const first = text(payload.first, 60);
+        const last = text(payload.last, 60);
+        if (first && last) fullName = [first, text(payload.middle, 60), last].filter(Boolean).join(" ");
+      }
+      if (!fullName || !date(payload.birth) || payload.birth > today() || !text(payload.nationality, 60))
         return fail("Enter the passenger’s name, date of birth, and nationality.");
-      state.passengers.push({ id: randomBytes(6).toString("hex"), first, last, middle: text(payload.middle, 60),
+      state.passengers.push({ id: randomBytes(6).toString("hex"), fullName,
         birth: payload.birth, nationality: text(payload.nationality, 60), gender: text(payload.gender, 20) });
       if (state.passengers.length > 20) return fail("You can save up to 20 passengers.");
     } else if (path.endsWith("/saved")) {
@@ -97,12 +122,18 @@ export function createCustomerHandler(db, { sessionAccount, isSameOrigin, readDe
       else {
         const offer = findOffer(payload, operations.availableFlights);
         if (!offer || !key || state.saved.length >= 50 && index === -1) return fail("This flight cannot be saved.");
-        if (index === -1) state.saved.push({ key, query: offer.query, flight: offer.flight });
+        const item = { key, query: { ...offer.query, bags: offer.checkedBags }, flight: offer.flight };
+        if (index === -1) state.saved.push(item);
+        else if (payload.refresh === true) state.saved[index] = item;
       }
     } else if (path.endsWith("/card")) {
       if (payload.remove) state.cards = state.cards.filter(item => item.id !== payload.remove);
       else if (state.cards.length < 10) state.cards.push({ id: randomBytes(6).toString("hex"), label: text(payload.label, 45) || "Demo card" });
       else return fail("You can save up to 10 demo cards.");
+    } else if (path === "/api/customer/quote") {
+      const offer = findOffer(payload, lookup);
+      if (!offer) return fail("This flight is no longer available for your party. Search again to continue.", 409);
+      return json(response, 200, { fareQuote: offer });
     } else if (path.endsWith("/book")) {
       const key = text(payload.key, 90);
       const existing = state.bookings.find(item => item.key === key);
@@ -115,7 +146,7 @@ export function createCustomerHandler(db, { sessionAccount, isSameOrigin, readDe
           !emailPattern.test(text(payload.contact, 254)) || !["Demo card","Demo wallet"].includes(payload.method))
         return fail("Check the itinerary, traveler names, contact email and payment method.");
       if (payload.quote !== undefined && payload.quote !== offer.total)
-        return fail("The fare changed. Search again to see the updated price.", 409);
+        return json(response, 409, { message: "The fare changed. Review the updated price.", fareQuote: offer });
       const booking = { key, reference: "FL-" + randomBytes(6).toString("hex").toUpperCase(), ...offer,
         names, contact: text(payload.contact, 254), method: payload.method, createdAt: new Date().toISOString() };
       state.bookings.unshift(booking);
@@ -135,6 +166,11 @@ export function createCustomerHandler(db, { sessionAccount, isSameOrigin, readDe
   };
 }
 
+function flightsFor(query, lookup) {
+  if (query.depart < today()) return [];
+  return ["Economy/Premium Economy","Business/First"].flatMap(cabin => lookup(query, { ...defaultFilters, cabin }));
+}
+
 function findOffer({ query: input, number, insurance, checkedBags }, lookup) {
   if (!input || typeof input.from !== "string" || typeof input.to !== "string" ||
       !Object.hasOwn(airports, input.from) || !Object.hasOwn(airports, input.to) || input.from === input.to ||
@@ -145,12 +181,12 @@ function findOffer({ query: input, number, insurance, checkedBags }, lookup) {
       infants > adults || adults + children + infants > 18) return null;
   const query = { from: input.from, to: input.to, depart: input.depart, trip: input.trip, adults, children, infants,
     returnDate: input.trip === "return" ? input.returnDate : "" };
-  const flights = ["Economy/Premium Economy","Business/First"].flatMap(cabin => lookup(query, { ...defaultFilters, cabin }));
+  const flights = flightsFor(query, lookup);
   const flight = flights.find(item => item.number === number);
   if (!flight) return null;
   const insuranceFee = insurance === "plus" ? 33.6 : insurance === "basic" ? 15.45 : 0;
   const bags = Number.isInteger(checkedBags) ? Math.min(Math.max(checkedBags, 0), adults + children) : 0;
   const total = Math.round(100 * (flight.price * (adults + children) * (query.trip === "return" ? 2 : 1) +
-    insuranceFee * (adults + children) + 28.99 * bags)) / 100;
+    insuranceFee * (adults + children) + bagFee * bags)) / 100;
   return { query, flight, total, insurance: insuranceFee, checkedBags: bags };
 }

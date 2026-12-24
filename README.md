@@ -101,7 +101,7 @@ node flairs-auth/create-operator.mjs manager manager-demo
 
 Each command prints the admin ID and a generated password once. Save the password privately. If the ID already exists and you need a new test account, rerun the command with a different ID, such as `staff-demo-2`.
 
-Open [Admin Login](http://127.0.0.1:3000/operator-login.html). Use **Login as Staff** for the staff account or **Login as Manager** for the manager account.
+Open [Admin Login](http://127.0.0.1:3000/operator-login.html). Enter your admin ID and password and select **Login**. FLAIRS opens the homepage for the role assigned to your account.
 
 - **Staff** can add or edit schedules, update seat availability, and look up confirmed bookings.
 - **Managers** can view booking and revenue reports, export CSV, and inspect preference trends. To populate the reports, complete a demo booking as a passenger first.
@@ -133,7 +133,7 @@ Flight fares and schedules begin with sample data. Payments and email/SMS verifi
 | `EADDRINUSE` on port 3000 | Stop the old FLAIRS server in its terminal with **Ctrl+C**, then start again. To use a free port temporarily, follow the example below. |
 | Registration says FLAIRS encountered an error | Check the server terminal for details. If it says the database is read-only, make sure both the SQLite file and its containing `flairs-auth` folder are writable. If needed, run a copy of the project from a folder you own. Keep your existing database if you need its data. |
 | npm reports vulnerabilities after installing | Run `npm audit` to inspect the findings. Review dependency upgrades before applying them, especially changes that require `--force`. |
-| Admin ID or role is rejected | Check that you used the printed admin ID and password and clicked the matching role button. Passenger accounts use the passenger login page. |
+| Admin ID or password is rejected | Check that you used the printed admin ID and password. Passenger accounts use the passenger login page. |
 
 To run on a different port in PowerShell:
 
@@ -180,3 +180,11 @@ booking summaries, and candidate destinations. It uses the default model
 variable specifies another compatible model. API use may incur charges.
 The app checks the returned destination codes and reasons, uses its own
 fares and inventory, and falls back to local ranking during API errors.
+
+## Flight planning features
+
+- Search for flights and use **Find your best fit** to change the ranking priority. **My preferences** uses the survey budget per paying traveler when one was provided.
+- Set an event time in the destination's local time and choose a landing buffer. Flights that meet the deadline appear first.
+- Select at least two flights to open **Compare Price**. Change the number of additional checked bags to see each booking total. Optional insurance is selected at checkout.
+- Create a group shortlist from the comparison and share its link. Travellers with passenger accounts can vote and enter a booking budget and latest landing time. Use **Account > Group shortlists** to reopen shortlists you created. For a LAN demo, share the reachable LAN address.
+- Open **Account > Saved flights** after a fare or schedule update to see saved and current values. You can accept the current details or review an available alternative.

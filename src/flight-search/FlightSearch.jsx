@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { airports, clock, defaultFilters, filterPages, priceBounds } from "./data.js";
 import { destinationCatalog, recommendDestinations } from "./recommendations.mjs";
 import SearchDialog from "../customer/SearchDialog.jsx";
 import { CustomerTabs } from "../customer/shared.jsx";
+import { searchFlights } from "./search-results.js";
 import "./flight-search.css";
 
 const artwork = import.meta.glob("../assets/flight-search/*", { eager: true, import: "default", query: "?url" });
@@ -29,38 +30,110 @@ function Apply({ onClick }) {
   return <div className="fs-apply"><button type="button" onClick={onClick}>Apply</button></div>;
 }
 
-function Range({ label, description, min, max, value, onChange }) {
+function Range({ label, min, max, value, onChange }) {
+  const display = number => number + " h";
   const fill = ((value - min) / (max - min)) * 100;
-  return <label className="fs-range">
+  return <div className="fs-range">
+    <div className="fs-range-heading">
+      <span>{label}</span>
+      <strong>{value === max ? "Any duration" : display(value)}</strong>
+    </div>
+    <input type="range" aria-label={label} aria-valuetext={display(value)} min={min} max={max} value={value}
+      onChange={event => onChange(Number(event.target.value))} style={{ "--fill": fill + "%" }} />
+    <div className="fs-range-scale" aria-hidden="true"><span>{display(min)}</span><span>{display(max)}</span></div>
+  </div>;
+}
+
+const fareAmount = value => "RM " + value.toLocaleString("en-MY");
+
+function FareEntry({ label, min, max, value, onChange }) {
+  const [entry, setEntry] = useState(null);
+  return <label className="fs-price-entry">
     <span>{label}</span>
-    {description && <small>{description}</small>}
-    <input type="range" min={min} max={max} value={value} onChange={e => onChange(Number(e.target.value))}
-      style={{ "--fill": fill + "%" }} />
+    <span className="fs-price-input"><span aria-hidden="true">RM</span>
+      <input type="number" inputMode="numeric" min={min} max={max} value={entry ?? value}
+        onChange={event => setEntry(event.target.value)}
+        onBlur={() => {
+          if (entry !== null && entry.trim() && Number.isFinite(Number(entry))) {
+            onChange(Math.min(max, Math.max(min, Math.round(Number(entry)))));
+          }
+          setEntry(null);
+        }}
+        onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); }} />
+    </span>
   </label>;
 }
 
-function PriceRange({ minPrice, maxPrice, onMinimum, onMaximum }) {
+function PriceRange({ minPrice, maxPrice, update }) {
   const { min, max } = priceBounds;
-  const position = value => ((value - min) / (max - min)) * 100 + "%";
+  const rail = useRef(null);
+  const drag = useRef(null);
+  const position = value => (value - min) / (max - min) * 100;
+  const changeMinimum = value => update("minPrice", Math.min(value, maxPrice));
+  const changeMaximum = value => update("maxPrice", Math.max(value, minPrice));
 
-  return <div className="fs-range fs-price-range">
-    <span>RM {minPrice} - RM {maxPrice}</span>
-    <div className="fs-price-sliders"
-      style={{ "--minimum": position(minPrice), "--maximum": position(maxPrice) }}>
-      <input type="range" className="fs-price-minimum" aria-label="Minimum price" aria-valuetext={"RM " + minPrice}
-        min={min} max={max} value={minPrice} onChange={event => onMinimum(Math.min(Number(event.target.value), maxPrice))} />
-      <input type="range" aria-label="Maximum price" aria-valuetext={"RM " + maxPrice}
-        min={min} max={max} value={maxPrice} onChange={event => onMaximum(Math.max(Number(event.target.value), minPrice))} />
+  function pointerValue(event) {
+    const { left, width } = rail.current.getBoundingClientRect();
+    const ratio = Math.min(1, Math.max(0, (event.clientX - left) / width));
+    return Math.round(min + ratio * (max - min));
+  }
+
+  function moveHandle(event) {
+    const current = drag.current;
+    if (current?.pointer !== event.pointerId) return;
+    const value = pointerValue(event);
+    if (!current.handle && value !== minPrice) current.handle = value < minPrice ? "min" : "max";
+    if (current.handle === "min") changeMinimum(value);
+    if (current.handle === "max") changeMaximum(value);
+  }
+
+  return <div className="fs-fare">
+    <div className={"fs-fare-slider fs-range" + (position(maxPrice) - position(minPrice) < 42 ? " fs-fare-close" : "")}
+      style={{ "--minimum": position(minPrice) + "%", "--maximum": position(maxPrice) + "%" }}>
+      <div className="fs-fare-values" aria-hidden="true">
+        <span className="fs-fare-min">{fareAmount(minPrice)}</span>
+        <span className="fs-fare-max">{fareAmount(maxPrice)}</span>
+      </div>
+      <div className="fs-fare-track" onPointerDown={event => {
+        if (event.button !== 0 || drag.current) return;
+        const value = pointerValue(event);
+        const handle = minPrice === maxPrice ? null :
+          Math.abs(value - minPrice) <= Math.abs(value - maxPrice) ? "min" : "max";
+        drag.current = { pointer: event.pointerId, handle };
+        event.currentTarget.setPointerCapture(event.pointerId);
+        moveHandle(event);
+      }} onPointerMove={moveHandle} onLostPointerCapture={() => { drag.current = null; }}>
+        <div ref={rail} className="fs-fare-rail" aria-hidden="true" />
+        <input type="range" aria-label="Minimum fare" aria-valuetext={fareAmount(minPrice)}
+          min={min} max={max} value={minPrice} onChange={event => changeMinimum(Number(event.target.value))} />
+        <input type="range" aria-label="Maximum fare" aria-valuetext={fareAmount(maxPrice)}
+          min={min} max={max} value={maxPrice} onChange={event => changeMaximum(Number(event.target.value))} />
+      </div>
+    </div>
+    <div className="fs-fare-entries">
+      <FareEntry label="Minimum fare" min={min} max={maxPrice} value={minPrice} onChange={changeMinimum} />
+      <FareEntry label="Maximum fare" min={minPrice} max={max} value={maxPrice} onChange={changeMaximum} />
     </div>
   </div>;
 }
 
-function FilterScreen({ filters, setFilters, onOpen, onBack, onApply }) {
-  function update(key, value) { setFilters({ ...filters, [key]: value }); }
-  const times = (departure, arrival) => [
-    ["Departure time", departure], ["Arrival time", arrival],
-  ].map(([label, key]) => <Range key={key} label={label} description={"00:00 - " + clock(filters[key])}
-    min={0} max={1439} value={filters[key]} onChange={value => update(key, value)} />);
+function TimeLimits({ departure, arrival, filters, update }) {
+  return <div className="fs-time-grid">
+    {[["Depart by", departure], ["Arrive by", arrival]].map(([label, key]) =>
+      <label key={key}>
+        <span>{label}</span>
+        <input type="time" value={filters[key] === 1439 ? "" : clock(filters[key])}
+          onChange={event => {
+            const time = event.target.value;
+            const [hours, minutes] = time.split(":").map(Number);
+            update(key, time ? hours * 60 + minutes : 1439);
+          }} />
+      </label>)}
+  </div>;
+}
+
+function FilterScreen({ filters, setFilters, onOpen, onBack, onApply, trip }) {
+  function update(key, value) { setFilters(previous => ({ ...previous, [key]: value })); }
 
   const summary = {
     carriers: filters.carriers.join(", "), airports: [filters.fromAirport, filters.toAirport].filter(Boolean).join(" Â· "),
@@ -69,8 +142,12 @@ function FilterScreen({ filters, setFilters, onOpen, onBack, onApply }) {
   };
 
   return <>
-    <Header page="filter" title="Filter" onBack={onBack} onClear={() => setFilters(defaultFilters)} />
-    <section className="fs-stops">
+    <Header page="filter" title="Flight filters" onBack={onBack} onClear={() => setFilters(defaultFilters)} />
+    <div className="fs-filter-content">
+    <section className="fs-panel"><h2>Fare per person, one way</h2>
+      <PriceRange minPrice={filters.minPrice} maxPrice={filters.maxPrice} update={update} />
+    </section>
+    <section className="fs-panel">
       <h2>Stops</h2>
       <div className="fs-chips">
         {[["", "Any"], ["0", "Nonstop"], ["1", "1 stop"], ["2", "2 stops"], ["3", "3+ stops"]].map(([key, label]) =>
@@ -78,29 +155,34 @@ function FilterScreen({ filters, setFilters, onOpen, onBack, onApply }) {
       </div>
     </section>
     <section className="fs-panel"><h2>Duration</h2>
-      <Range label="Max travel time" description={"Up to " + filters.duration + " hours"} min={1} max={36}
+      <Range label="Maximum flight duration" min={1} max={36}
         value={filters.duration} onChange={value => update("duration", value)} />
-      <Range label="Stopover" description={"Up to " + filters.stopoverHours + " hours"} min={2} max={25}
-        value={filters.stopoverHours} onChange={value => update("stopoverHours", value)} />
+      {filters.stops !== "0" && <Range label="Maximum stopover duration" min={2} max={25}
+        value={filters.stopoverHours} onChange={value => update("stopoverHours", value)} />}
     </section>
-    <section className="fs-panel"><h2>Price</h2>
-      <PriceRange minPrice={filters.minPrice} maxPrice={filters.maxPrice}
-        onMinimum={value => update("minPrice", value)} onMaximum={value => update("maxPrice", value)} />
+    <section className="fs-panel"><h2>Flight times</h2>
+      <p className="fs-filter-help">Local airport times. Leave blank for any time.</p>
+      <h3>Outbound</h3>
+      <TimeLimits departure="departureBy" arrival="arrivalBy" filters={filters} update={update} />
+      {trip === "return" && <>
+        <h3>Return</h3>
+        <TimeLimits departure="returnDepartureBy" arrival="returnArrivalBy" filters={filters} update={update} />
+      </>}
     </section>
-    <section className="fs-panel"><h2>Bags</h2>
+    <section className="fs-panel"><h2>Checked baggage</h2>
       <label className="fs-bags">
-        <input type="checkbox" checked={filters.includeWithoutBags} onChange={e => update("includeWithoutBags", e.target.checked)} />
-        <Icon page="filter" name="CheckboxCheckedDisable" />
-        Include flights without checked baggage
+        <input type="checkbox" checked={!filters.includeWithoutBags}
+          onChange={event => update("includeWithoutBags", !event.target.checked)} />
+        Only show fares with checked baggage included
       </label>
     </section>
-    <section className="fs-panel"><h2>Departure time</h2>{times("departureBy", "arrivalBy")}</section>
-    <section className="fs-panel"><h2>Return time</h2>{times("returnDepartureBy", "returnArrivalBy")}</section>
-    <section className="fs-filter-links" aria-label="More filters">
+    <section className="fs-panel fs-filter-links" aria-label="More filters">
+      <h2>More filters</h2>
       {Object.entries(filterPages).map(([name, page]) => <button type="button" key={name} onClick={() => onOpen(name)}>
-        <strong>{page.title}</strong><small>{summary[name] || "Any"}</small>
+        <span><strong>{page.title}</strong><small>{summary[name] || "Any"}</small></span><span aria-hidden="true">&#8250;</span>
       </button>)}
     </section>
+    </div>
     <Apply onClick={onApply} />
   </>;
 }
@@ -157,12 +239,6 @@ const recommendationImages = {
   BKI: artwork["../assets/flight-search/recommendation-BKI.jpg"],
 };
 
-const photoCredits = {
-  LGK: "Anton Zelenov",
-  PEN: "Daniel Berthold",
-  BKI: "sussexbirder",
-};
-
 function RecommendationCards({ day, onSelect }) {
   const [recommendations, setRecommendations] = useState(null);
   const destinations = recommendations?.destinations;
@@ -196,7 +272,6 @@ function RecommendationCards({ day, onSelect }) {
             <small>{destinationCatalog.find(item => item.code === code)?.country}</small>
             <small>RM {fare.toLocaleString("en-MY")}</small>
             {reason && <small>{reason}</small>}
-            {photoCredits[code] && <small>Photo: {photoCredits[code]}</small>}
           </span>
         </button>)}
       </div>}
@@ -280,7 +355,7 @@ export default function FlightSearch() {
   const [query, setQuery] = useState(() => {
     const stored = readSearchSetting("flairs.home-search");
     const initial = stored?.depart >= futureDate(0) && airports[stored.from] && airports[stored.to] ? stored :
-      { trip: "return", from: "KUL", to: "PVG", depart: futureDate(7), returnDate: futureDate(11), adults: 2, children: 0, infants: 0, bags: 0 };
+      { trip: "return", from: "KUL", to: "PVG", depart: futureDate(7), returnDate: futureDate(11), adults: 1, children: 0, infants: 0, bags: 0 };
     const destination = new URLSearchParams(urlSearch).get("destination");
     return Object.hasOwn(airports, destination) && destination !== "KUL" ?
       { ...initial, trip: "one-way", from: "KUL", to: destination } : initial;
@@ -309,14 +384,7 @@ export default function FlightSearch() {
     }
     setError("");
     try {
-      const response = await fetch("/api/flights/search", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query, filters }),
-      });
-      if (response.status === 401) { window.location.replace("/"); return; }
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.message);
-      const result = { query, flights: data.flights };
-      sessionStorage.setItem("flairs.search-results", JSON.stringify(result));
+      const result = await searchFlights(query, filters);
       navigate("/customer/results", { state: { search: result } });
     } catch (error) {
       setError(error.message || "Flight search is temporarily unavailable.");
@@ -328,7 +396,7 @@ export default function FlightSearch() {
     {childPage && filtersOpen ? <SelectionScreen key={section} section={section} filters={draft}
       onBack={() => closePage(filterPath, state?.fromFilter)}
       onApply={values => { setDraft({ ...draft, ...values }); closePage(filterPath, state?.fromFilter); }} /> :
-      filtersOpen ? <FilterScreen filters={draft} setFilters={setDraft}
+      filtersOpen ? <FilterScreen filters={draft} setFilters={setDraft} trip={query.trip}
         onOpen={name => navigate(filterPath + "/" + name, { state: { fromFilter: true } })}
         onBack={() => { setDraft(applied); closePage(state?.returnToResults ? "/customer/results" : root, state?.fromHome || state?.returnToResults); }}
         onApply={() => { setApplied(draft); if (state?.returnToResults && query.from !== query.to) search(draft); else closePage(root, state?.fromHome); }} /> :

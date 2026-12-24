@@ -171,7 +171,7 @@ export function createOperations(db, { sessionAccount, isSameOrigin, readDetails
       if(!queryInput(input?.query) || !filters || !integer(filters.minPrice,1,5000) ||
         !integer(filters.maxPrice,filters.minPrice,5000))return fail("Check your travel dates and search options.");
       const flights=availableFlights(input.query,filters);
-      logSearch(id,input.query,filters);
+      if (input.logSearch !== false) logSearch(id,input.query,filters);
       return json(response,200,{flights});
     }
     if(path==="/api/operator/login" && request.method==="POST"){
@@ -181,8 +181,8 @@ export function createOperations(db, { sessionAccount, isSameOrigin, readDetails
       if(typeof password!=="string" || !password || password.length>128)return fail("Enter your admin ID and password.",401);
       const operator=getOperator.get(id);
       const key=await deriveKey(password,operator?.salt??emptySalt,64);
-      if(!operator || !timingSafeEqual(key,Buffer.from(operator.password_hash,"hex")) || operator.role!==data.role)
-        return fail("The admin ID, password or role is incorrect.",401);
+      if(!operator || !timingSafeEqual(key,Buffer.from(operator.password_hash,"hex")))
+        return fail("The admin ID or password is incorrect.",401);
       const dataPart=encodeURIComponent(operator.id)+"~"+(Date.now()+3600000);
       return json(response,200,{role:operator.role},{"Set-Cookie":"flairs_operator="+dataPart+"~"+sign(dataPart,operator.password_hash)+
         "; Path=/; HttpOnly; SameSite=Strict; Max-Age=3600"});

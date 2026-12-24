@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { candidatesFor } from "../src/flight-search/recommendations.mjs";
 
 const limit = 3;
+const requestTimeout = 8000;
 const cacheDuration = 15 * 60 * 1000;
 const model = process.env.OPENAI_RECOMMENDATION_MODEL?.trim() || "gpt-4.1-mini";
 
@@ -24,18 +25,25 @@ export function createRecommendations(db, operations, { apiKey = process.env.OPE
   const cache = new Map();
   let retryAfter = 0;
 
+  function readSurvey(id) {
+    return JSON.parse(survey.get(id)?.answers_json || "null");
+  }
+
   function logSearch(id, query, filters) {
+    if (readSurvey(id)?.useSearchHistory === false) return;
     add.run(id, query.to, filters.cabin, filters.minPrice, filters.maxPrice);
     trim.run(id,id);
   }
 
   async function get(id, day) {
-    const saved = survey.get(id)?.answers_json;
+    const preferences = readSurvey(id);
     const profile = {
-      survey: saved ? JSON.parse(saved) : null,
-      searches: history.all(id).map(({destination,cabin,min_price,max_price})=>({destination,cabin,minPrice:min_price,maxPrice:max_price})),
-      bookings: JSON.parse(customer.get(id)?.data || "{}").bookings?.slice(0,12)
-        .map(({query,flight})=>({destination:query.to,cabin:flight.cabin,fare:flight.price})) || [],
+      survey: preferences && { destinations: preferences.destinations, interests: preferences.interests, budget: preferences.budget },
+      searches: preferences?.useSearchHistory === false ? [] : history.all(id)
+        .map(({destination,cabin,min_price,max_price})=>({destination,cabin,minPrice:min_price,maxPrice:max_price})),
+      bookings: preferences?.useBookingHistory === false ? [] :
+        JSON.parse(customer.get(id)?.data || "{}").bookings?.slice(0,12)
+          .map(({query,flight})=>({destination:query.to,cabin:flight.cabin,fare:flight.price})) || [],
     };
     const candidates = candidatesFor(profile.survey, { ...profile, fares: operations.recommendationOffers(day) });
     const fallback = { destinations: candidates.slice(0,limit).map(card), source:"local" };
@@ -60,7 +68,10 @@ export function createRecommendations(db, operations, { apiKey = process.env.OPE
       return {destinations:valid,source:"openai"};
     }).catch(error=>{
       retryAfter=Date.now()+30000;
-      console.warn("OpenAI ranking unavailable ("+(error.code||error.name||"error")+"). Using local recommendations.");
+      const detail = error.name === "TimeoutError"
+        ? "request timed out after " + requestTimeout / 1000 + " seconds"
+        : error.code || error.cause?.code || error.name || "error";
+      console.warn("OpenAI ranking unavailable (" + detail + "). Using local recommendations.");
       return null;
     });
     cache.set(key,{expiry:Date.now()+cacheDuration,result});
@@ -92,7 +103,7 @@ async function rankWithOpenAI(request,apiKey,configuredModel,input) {
   const response=await request("https://api.openai.com/v1/responses",{
     method:"POST",
     headers:{Authorization:"Bearer "+apiKey,"Content-Type":"application/json"},
-    signal:AbortSignal.timeout(2200),
+    signal:AbortSignal.timeout(requestTimeout),
     body:JSON.stringify({
       model:configuredModel,store:false,max_output_tokens:320,
       instructions:"Rank the supplied FLAIRS destinations for this passenger. Use only supplied candidates. " +
@@ -108,7 +119,14 @@ async function rankWithOpenAI(request,apiKey,configuredModel,input) {
       }}},
     }),
   });
-  if(!response.ok){const error=new Error("OpenAI request failed");error.code="HTTP "+response.status;throw error;}
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    const providerCode = body?.error?.code;
+    const safeCode = typeof providerCode === "string" && /^[a-z0-9_]{1,80}$/.test(providerCode);
+    const error = new Error("OpenAI request failed");
+    error.code = "HTTP " + response.status + (safeCode ? ", " + providerCode : "");
+    throw error;
+  }
   const result = await response.json();
   const text = result.output?.filter(item=>item.type==="message").flatMap(item=>item.content||[])
     .find(item=>item.type==="output_text")?.text;

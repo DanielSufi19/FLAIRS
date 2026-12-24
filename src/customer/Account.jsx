@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Empty, Field, Panel, Primary, Row, Screen, showDate } from "./shared.jsx";
+import { Empty, Field, Panel, Primary, Row, Screen, passengerName, showDate } from "./shared.jsx";
 
 export function Account({ state, change }) {
   const signOut=async()=>{ if(await change("/logout",{}))window.location.replace("/"); };
@@ -8,7 +8,7 @@ export function Account({ state, change }) {
     <Panel><Row label={state.profile.name||"My profile"} detail={state.email} to="/customer/profile"/></Panel>
     <Panel>
       {[["My bookings","bookings"],["Notifications","notifications"],["My cards","cards"],["Passengers info","passengers"],
-        ["Saved flights","saved"],["Settings","settings"],["Customer support","support"]].map(([label,path])=>
+        ["Saved flights","saved"],["Group shortlists","groups"],["Edit travel preferences","travel-preferences"],["Settings","settings"],["Customer support","support"]].map(([label,path])=>
         <Row key={path} label={label} to={"/customer/"+path}/>)}
     </Panel>
     <div className="customer-actions"><button type="button" className="customer-secondary" onClick={signOut}>Sign out</button></div>
@@ -128,7 +128,7 @@ const countries=["Malaysia","Singapore","Indonesia","Thailand","Brunei","Vietnam
 
 export function Passengers({ state }) {
   return <Screen title="Passengers info" back="/customer/account">
-    <Panel>{state.passengers.length?state.passengers.map(person=><Row key={person.id} label={[person.first,person.middle,person.last].filter(Boolean).join(" ")}
+    <Panel>{state.passengers.length?state.passengers.map(person=><Row key={person.id} label={passengerName(person)}
       detail={person.nationality+" · "+person.birth}/>):<p>No saved passengers yet.</p>}</Panel>
     <div className="customer-actions"><Primary to="/customer/add-passenger">Add passenger</Primary></div>
   </Screen>;
@@ -149,15 +149,14 @@ export function AddPassenger({ change, person, setPerson, selectNationality = fa
       <div className="customer-actions"><Primary>Done</Primary></div>
     </form>
   </Screen>;
-  const fields=[["First name","first"],["Middle name","middle"],["Last name","last"]];
   return <Screen title={selectNationality?"Select nationality":"Add passenger"} back={selectNationality?formPath:back}>
     {selectNationality?<Panel><Field label="Search country or region" type="search" value={filter} onChange={e=>setFilter(e.target.value)}/>
       {countries.filter(item=>item.toLowerCase().includes(filter.toLowerCase())).map(item=><Row key={item} label={item}
         onClick={()=>{setPerson({...person,nationality:item});navigate(formPath);}}/>)}</Panel>:
       <form onSubmit={async e=>{e.preventDefault();if(await change("/passenger",person)){setPerson({});navigate(back);}}}>
         <Panel title="Passenger details">
-          {fields.map(([label,key])=><Field key={key} label={label} required={key!=="middle"} maxLength="60" value={person[key]||""}
-            onChange={e=>setPerson({...person,[key]:e.target.value})}/>)}
+          <Field label="Full name" name="fullName" autoComplete="name" required maxLength={100}
+            value={person.fullName||""} onChange={event=>setPerson({...person,fullName:event.target.value})}/>
           <label className="customer-field">Gender<select value={person.gender||""} onChange={e=>setPerson({...person,gender:e.target.value})}>
             <option value="">Select gender (optional)</option><option>Male</option><option>Female</option><option>Prefer not to say</option></select></label>
           <Row label="Date of birth" detail={showDate(person.birth)||"Select a date"} to={"/customer/birthday"+suffix}/>

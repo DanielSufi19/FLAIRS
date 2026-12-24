@@ -33,3 +33,7 @@
 .survey-form .fs-search { margin-top: 2px; }
 .survey-form .fs-search:disabled { opacity: .7; cursor: wait; }
 .survey-error { color: #a22a30; }
+
+.survey-header a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; }
+.survey-history label { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.survey-history input { width: 18px; height: 18px; flex: 0 0 auto; accent-color: var(--fs-blue); }

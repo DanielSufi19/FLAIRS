@@ -5,7 +5,6 @@
 .operator-login .illustration img[src$="imgPath43.svg"],
 .operator-login .illustration img[src$="imgPath45.svg"],
 .operator-login .illustration img[src$="imgPath46.svg"] { filter: sepia(1) saturate(1.4) brightness(1.18); }
-.operator-sign-in { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.operator-sign-in .submit { background: #ff9938; color: #321b09; }
+.operator-login .submit { background: #ff9938; color: #321b09; }
 .operator-login footer { margin-top: 17px; }
 .operator-login footer a { margin: 0; }

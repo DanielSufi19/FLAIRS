@@ -5,6 +5,10 @@ export const money = value => "RM " + Number(value).toLocaleString("en-MY", { ma
 export const showDate = value => value ? new Intl.DateTimeFormat("en-MY", {
   weekday: "short", day: "numeric", month: "short", timeZone: "UTC",
 }).format(new Date(value)) : "";
+export function passengerName(person) {
+  return person.fullName ?? [person.first, person.middle, person.last].filter(Boolean).join(" ");
+}
+
 export const offerKey = (query, flight) => [query.from, query.to, query.depart, query.returnDate, flight.number].join("|");
 
 export function CustomerTabs({ current = "search" }) {
@@ -15,7 +19,6 @@ export function CustomerTabs({ current = "search" }) {
     {tabs.map(([tab,to,icon,label]) => <Link key={tab} to={to} aria-label={label} aria-current={tab===current ? "page" : undefined}>
       <Icon name={icon} /><span>{label}</span>
     </Link>)}
-    <span aria-hidden="true" className="fs-home-indicator" />
   </nav>;
 }
 
@@ -64,6 +67,10 @@ export async function customerRequest(path = "", body) {
   });
   if (response.status === 401) { window.location.replace("/"); throw new Error("Please log in again."); }
   const result = await response.json();
-  if (!response.ok) throw new Error(result.message || "Something went wrong. Please try again.");
+  if (!response.ok) {
+    const error = new Error(result.message || "Something went wrong. Please try again.");
+    if (response.status === 409 && result.fareQuote) error.fareQuote = result.fareQuote;
+    throw error;
+  }
   return result;
 }

@@ -2,6 +2,8 @@ const form = document.querySelector('.auth-form');
 const status = document.querySelector('#status');
 const submit = form.querySelector('.submit');
 const mode = form.dataset.mode;
+const invite = new URLSearchParams(window.location.search).get('shortlist');
+if (invite && /^[a-f0-9]{32}$/.test(invite)) sessionStorage.setItem('flairs.shortlistInvite', invite);
 
 function showMessage(message, error = false) {
   status.textContent = message;
@@ -41,7 +43,9 @@ form.addEventListener('submit', async (event) => {
       window.location.assign('index.html');
       return;
     }
-    window.location.assign('/home');
+    const shortlist = sessionStorage.getItem('flairs.shortlistInvite');
+    sessionStorage.removeItem('flairs.shortlistInvite');
+    window.location.assign(shortlist && /^[a-f0-9]{32}$/.test(shortlist) ? '/customer/groups/' + shortlist : '/home');
   } catch {
     showMessage('Could not reach FLAIRS. Start the local server and try again.', true);
   } finally {

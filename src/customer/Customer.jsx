@@ -7,6 +7,8 @@ import {
 } from "./Account.jsx";
 import { Explore, Notifications, Saved, Ticket, Trips } from "./Trips.jsx";
 import { customerRequest, Empty, Screen } from "./shared.jsx";
+import { GroupShortlists } from "./FlightPlanning.jsx";
+import TravelSurvey from "../travel-preferences/TravelSurvey.jsx";
 import "./customer.css";
 
 export default function Customer() {
@@ -46,7 +48,11 @@ export default function Customer() {
         sessionStorage.removeItem("flairs.flight-filters");
       }
       return result;
-    }catch(error){setIssue(error.message);return null;}
+    } catch (error) {
+      if (path === "/book" && error.fareQuote) return { fareQuote: error.fareQuote };
+      setIssue(error.message);
+      return null;
+    }
   }
 
   function choose(query,flight) {
@@ -56,13 +62,15 @@ export default function Customer() {
 
   if(!state)return <Screen title="FLAIRS" back="/home"><Empty>{issue||"Loading your passenger account…"}</Empty></Screen>;
   let content;
-  if(view==="results")content=<Results search={location.state?.search||search} choose={choose}/>;
+  if(view==="results")content=<Results key={location.key} search={location.state?.search||search} choose={choose} travelBudget={state.travelBudget}/>;
   else if(checkoutPages.includes(view))content=<Checkout key={view} page={view} draft={draft} setDraft={setDraft} state={state} change={change} setIssue={setIssue}/>;
   else if(view==="explore")content=<Explore search={search}/>;
   else if(view==="trips"||view==="bookings")content=<Trips state={state} list={item} all={view==="bookings"}/>;
   else if(view==="ticket"||view==="confirmation")content=<Ticket state={state} reference={item} mode={extra||view}/>;
+  else if(view==="groups")content=<GroupShortlists key={item||"list"} id={item}/>;
   else if(view==="saved")content=<Saved state={state} choose={choose} change={change}/>;
   else if(view==="notifications")content=<Notifications state={state} change={change}/>;
+  else if(view==="travel-preferences")content=<TravelSurvey editing/>;
   else if(view==="account")content=<Account state={state} change={change}/>;
   else if(view==="profile")content=<Profile state={state}/>;
   else if(view==="display-name"||view==="edit-profile")content=<ProfileName key={view} state={state} change={change} edit={view==="edit-profile"}/>;
