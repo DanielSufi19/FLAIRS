@@ -12,8 +12,8 @@
 .operator-theme .customer-title .operator-logout { left: auto; color: #b2242f; }
 .operator-theme .customer-body > .customer-field { margin: 0; }
 .operator-theme .customer-chips button[aria-pressed="true"] { background: #ffad68; color: #492a12; }
-.operator-nav { display: flex; background: white; border-top: 1px solid #e6e9ee; justify-content: space-around; gap: 4px; padding: 10px 8px 16px; font: 14px/1.25 "FLAIRS Roboto",Arial,sans-serif; }
-.operator-nav a { text-align: center; color: #525662; text-decoration: none; padding: 7px 8px; border-radius: 7px; }
+.operator-nav { display: flex; background: white; border-top: 1px solid #e6e9ee; justify-content: space-around; gap: 4px; padding: 10px 8px calc(16px + env(safe-area-inset-bottom, 0px)); font: 14px/1.25 "FLAIRS Roboto",Arial,sans-serif; }
+.operator-nav a { display: grid; place-items: center; box-sizing: border-box; min-height: 44px; text-align: center; color: #525662; text-decoration: none; padding: 7px 8px; border-radius: 7px; }
 .operator-nav a[aria-current="page"] { color: #8d450c; background: #fff0df; font-weight: 750; }
 .operator-nav a:focus-visible { outline: 2px solid #ad4e02; }
 .operator-route { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 21px; }

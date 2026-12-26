@@ -58,6 +58,7 @@
 .customer-panel summary { cursor: pointer; font-weight: 650; }
 .customer-panel details p { margin-top: 8px; font-size: 14px; }
 .customer-notice { position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 5; width: min(calc(100% - 24px),350px); display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; background: #fff2f1; border: 1px solid #d59a96; color: #862729; border-radius: 8px; font: 14px Arial,sans-serif; }
+body:has(.customer-tabs) .customer-notice { bottom: calc(95px + env(safe-area-inset-bottom, 0px)); }
 .customer-notice button { border: 0; background: transparent; color: inherit; font-size: 20px; cursor: pointer; }
 .customer-dialog { min-height: 0; width: min(100%,375px); max-width: 100%; max-height: min(85dvh,650px); margin: auto auto 0; padding: 0; border: 0; border-radius: 15px 15px 0 0; background: white; }
 .customer-dialog:not([open]) { display: none; }
