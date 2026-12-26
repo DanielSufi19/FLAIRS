@@ -4,7 +4,7 @@ import { airports, clock, defaultFilters } from "../flight-search/data.js";
 import { Empty, Field, Panel, Primary, Row, Screen, money, offerKey, passengerName, showDate } from "./shared.jsx";
 
 import { activeFilters, searchFlights } from "../flight-search/search-results.js";
-import { bagFee, budgetLimits, priceBreakdown, rankFlights } from "./flight-planning.mjs";
+import { bagFee, budgetLimits, itinerarySignature, priceBreakdown, rankFlights } from "./flight-planning.mjs";
 import { BagsField, CreateShortlist, flightReason, PlanningOptions } from "./FlightPlanning.jsx";
 
 function ticketFare(query, flight) {
@@ -22,8 +22,10 @@ export function FlightCard({ query, flight, bookingTotal, children }) {
     <div className="customer-fare"><small>{flight.stops ? flight.stops + (flight.stops === 1 ? " stop" : " stops") : "Direct flight"} · {flight.cabin}</small>
       <div className="customer-fare-amount">
       <b>{money(bookingTotal ?? ticketFare(query, flight))}</b>
-      {bookingTotal !== undefined && <small>Total for your party</small>}
-      <small>{money(ticketFare(query, flight))} per paying traveler</small>
+      {bookingTotal === undefined ? <small>Per paying traveler</small> : <>
+        <small>Total for your party</small>
+        <small>{money(ticketFare(query, flight))} per paying traveler</small>
+      </>}
     </div></div>
     {children}
   </Panel>;
@@ -268,9 +270,16 @@ export function Checkout({ page, draft, setDraft, state, change, setIssue }) {
   const saved = state.saved.some(item=>item.key===key);
   const update = values => setDraft(previous => ({ ...previous, ...values }));
   const quoteRequest = { query, number: flight.number, insurance, checkedBags };
+  const itinerary = itinerarySignature(query, flight);
+
+  function itineraryChanged(quote) {
+    return itinerarySignature(quote.query, quote.flight) !== itinerary;
+  }
 
   function reviewQuote(quote) {
-    update({ flight: quote.flight, fareChange: { before: total, after: quote.total } });
+    update({ flight: quote.flight, fareChange: {
+      before: total, after: quote.total, itineraryChanged: itineraryChanged(quote),
+    } });
   }
 
   async function continueToPayment() {
@@ -279,7 +288,7 @@ export function Checkout({ page, draft, setDraft, state, change, setIssue }) {
     try {
       const result = await change("/quote", quoteRequest);
       if (!result?.fareQuote) return;
-      if (result.fareQuote.total !== total) reviewQuote(result.fareQuote);
+      if (result.fareQuote.total !== total || itineraryChanged(result.fareQuote)) reviewQuote(result.fareQuote);
       else {
         update({ fareChange: null });
         navigate("/customer/payment");
@@ -294,7 +303,7 @@ export function Checkout({ page, draft, setDraft, state, change, setIssue }) {
     if (busy) return;
     setBusy(true);
     try {
-      const result = await change("/book", { ...quoteRequest, key: draft.requestId, names, contact, method, quote: total });
+      const result = await change("/book", { ...quoteRequest, key: draft.requestId, names, contact, method, quote: total, itinerary });
       if (result?.reference) {
         setDraft(null);
         navigate("/customer/confirmation/"+result.reference, { replace: true });
@@ -335,9 +344,13 @@ export function Checkout({ page, draft, setDraft, state, change, setIssue }) {
       </Panel><div className="customer-actions"><Primary>Review flight</Primary></div>
     </form>}
     {(page==="overview"||page==="payment") && <>
-      {page === "overview" && draft.fareChange && <Panel title="Fare updated" className="customer-fare-change">
-        <p role="alert">Your total changed from {money(draft.fareChange.before)} to {money(draft.fareChange.after)}.
-          Review the new amount before continuing.</p>
+      {page === "overview" && draft.fareChange && <Panel
+        title={draft.fareChange.itineraryChanged ? "Flight updated" : "Fare updated"} className="customer-fare-change">
+        <div role="alert">
+          {draft.fareChange.itineraryChanged && <p>Review the updated flight details above before continuing.</p>}
+          {draft.fareChange.before !== draft.fareChange.after &&
+            <p>Your total changed from {money(draft.fareChange.before)} to {money(draft.fareChange.after)}.</p>}
+        </div>
       </Panel>}
       <Panel title="Booking summary">
         <Row label="Travelers" detail={names.filter(Boolean).join(", ")}/>
@@ -348,7 +361,7 @@ export function Checkout({ page, draft, setDraft, state, change, setIssue }) {
         <Row label="Total" detail={money(total)}/>
       </Panel>
       {page==="overview" ? <div className="customer-actions"><Primary onClick={continueToPayment} disabled={busy}>
-        {busy ? "Checking fare..." : draft.fareChange ? "Accept updated fare and continue" : "Continue to payment"}
+        {busy ? "Checking fare..." : draft.fareChange ? "Accept changes and continue" : "Continue to payment"}
       </Primary></div> :
         <form onSubmit={pay}>
           <Panel title="Payment method">

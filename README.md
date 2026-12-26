@@ -188,3 +188,14 @@ fares and inventory, and falls back to local ranking during API errors.
 - Select at least two flights to open **Compare Price**. Change the number of additional checked bags to see each booking total. Optional insurance is selected at checkout.
 - Create a group shortlist from the comparison and share its link. Travellers with passenger accounts can vote and enter a booking budget and latest landing time. Use **Account > Group shortlists** to reopen shortlists you created. For a LAN demo, share the reachable LAN address.
 - Open **Account > Saved flights** after a fare or schedule update to see saved and current values. You can accept the current details or review an available alternative.
+
+## Deploy the demo with Render and Netlify
+
+Your local commands remain `npm run build` followed by `npm start` for this computer or `npm run start:lan` for your phone on the same network. Leave hosting environment variables unset for local use.
+
+1. Push the project source, including `render.yaml`, `netlify.toml`, and `deploy/netlify/build.mjs`, to your GitHub branch. Check that no SQLite database or credentials are already tracked before pushing. Deployment files assume the main FLAIRS project is the repository root. If it is nested, choose that folder as the Netlify base directory and set the Render Blueprint service's `rootDir` to that folder.
+2. In Render, create a Blueprint from your repository. For a nested project, point the Blueprint at the path to `render.yaml`. The Blueprint runs the Node.js server on the free plan. Open the resulting HTTPS URL and check `/healthz` and passenger sign-in. Render's own HTTPS origin is accepted automatically via `RENDER_EXTERNAL_URL`.
+3. Import the same GitHub repository in Netlify. Set the build environment variable `FLAIRS_BACKEND_URL` to your Render HTTPS origin, for example `https://flairs-demo.onrender.com`. Netlify reads `netlify.toml` and generates a proxy rule for all routes. Use the production Netlify URL for the demo.
+4. In Render, set `APP_ORIGIN` to your exact Netlify HTTPS origin, such as `https://my-flairs.netlify.app`. Use no trailing slash or page path. Render can accept additional sites as a comma-separated list of exact HTTPS origins. After Render redeploys, test registration, login, search, and demo checkout through Netlify.
+
+The free Render Blueprint stores a separate demo database in `/tmp/flairs-demo.sqlite`. Accounts, bookings, and other changes can disappear when the service sleeps, restarts, or redeploys. The first proxied request can also time out while Render wakes up. Open the Render URL directly to wake it, then reload Netlify. Staff and manager accounts from your computer are not copied to Render. Leave `OPENAI_API_KEY` unset to use local recommendations. Set it only in Render if you choose to enable hosted OpenAI rankings.

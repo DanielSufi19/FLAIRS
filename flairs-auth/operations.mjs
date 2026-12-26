@@ -9,7 +9,7 @@ const clean = (value, max) => typeof value === "string" ? value.trim().slice(0,m
 const integer = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
 const compare = (a,b) => a.localeCompare(b, undefined, { numeric:true });
 
-export function createOperations(db, { sessionAccount, isSameOrigin, readDetails, json, deriveKey }) {
+export function createOperations(db, { sessionAccount, isSameOrigin, readDetails, json, deriveKey, secureCookie = "" }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS operator_account (
       id TEXT PRIMARY KEY,
@@ -185,7 +185,7 @@ export function createOperations(db, { sessionAccount, isSameOrigin, readDetails
         return fail("The admin ID or password is incorrect.",401);
       const dataPart=encodeURIComponent(operator.id)+"~"+(Date.now()+3600000);
       return json(response,200,{role:operator.role},{"Set-Cookie":"flairs_operator="+dataPart+"~"+sign(dataPart,operator.password_hash)+
-        "; Path=/; HttpOnly; SameSite=Strict; Max-Age=3600"});
+        "; Path=/; HttpOnly; SameSite=Strict; Max-Age=3600"+secureCookie});
     }
     const operator=operatorSession(request);
     if(!operator)return fail("Please log in as staff or manager.",401);

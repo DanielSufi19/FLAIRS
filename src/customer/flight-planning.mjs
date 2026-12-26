@@ -36,6 +36,12 @@ export function localArrival(query, flight) {
   return scheduledClock + Math.round((expectedLocal - scheduledClock) / day) * day;
 }
 
+export function itinerarySignature(query, flight) {
+  const details = [flight.carrier, flight.cabin, flight.departure, flight.arrival];
+  if (query.trip === "return") details.push(flight.returnDeparture, flight.returnArrival);
+  return JSON.stringify(details);
+}
+
 export function priceBreakdown(query, flight, bags = query.bags) {
   const travelers = query.adults + query.children;
   const bagCount = Math.min(travelers, Math.max(0, Number(bags) || 0));

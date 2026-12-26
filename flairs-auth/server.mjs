@@ -52,6 +52,20 @@ const sessionLifetime = 3600;
 const port = Number(process.env.PORT || 3000);
 const lan = process.argv.includes('--lan');
 
+const hostedOrigins = new Set(
+  [process.env.RENDER_EXTERNAL_URL, ...((process.env.APP_ORIGIN || '').split(','))]
+    .map(value => value?.trim()).filter(Boolean).map(value => {
+      const parsed = new URL(value);
+      if (parsed.protocol !== 'https:' || parsed.username || parsed.password ||
+          parsed.pathname !== '/' || parsed.search || parsed.hash) {
+        throw new Error('Use an HTTPS origin without a path for APP_ORIGIN.');
+      }
+      return parsed.origin;
+    })
+);
+const secureCookie = hostedOrigins.size ? '; Secure' : '';
+
+
 function sign(value, passwordHash) {
   return createHmac('sha256', sessionKey).update(value).update('.').update(passwordHash).digest('hex');
 }
@@ -91,7 +105,9 @@ async function readDetails(request) {
 
 function isSameOrigin(request) {
   const origin = request.headers.origin;
-  return !origin || origin === 'http://' + request.headers.host;
+  if (!origin) return true;
+  if (hostedOrigins.size) return hostedOrigins.has(origin);
+  return origin === 'http://' + request.headers.host;
 }
 
 async function authenticate(request, response, register) {
@@ -127,7 +143,7 @@ async function authenticate(request, response, register) {
   const session = account.id + '.' + (Date.now() + sessionLifetime * 1000);
   return json(response, 200, { message: 'You are logged in.' }, {
     'Set-Cookie': 'flairs_session=' + session + '.' + sign(session, account.password_hash) +
-      '; Path=/; HttpOnly; SameSite=Strict; Max-Age=' + sessionLifetime,
+      '; Path=/; HttpOnly; SameSite=Strict; Max-Age=' + sessionLifetime + secureCookie,
   });
 }
 
@@ -158,7 +174,7 @@ function redirect(response, location) {
   response.end();
 }
 
-const operations = createOperations(db, { sessionAccount, isSameOrigin, readDetails, json, deriveKey });
+const operations = createOperations(db, { sessionAccount, isSameOrigin, readDetails, json, deriveKey, secureCookie });
 const customer = createCustomerHandler(db, { sessionAccount, isSameOrigin, readDetails, json, deriveKey, operations });
 const recommendations = createRecommendations(db, operations);
 
@@ -176,6 +192,10 @@ const files = new Map([
 createServer(async (request, response) => {
   try {
     const path = new URL(request.url, 'http://localhost').pathname;
+    if (request.method === 'GET' && path === '/healthz') {
+      return json(response, 200, { ok: true });
+    }
+
     if (request.method === 'POST' && (path === '/api/register' || path === '/api/login')) {
       return await authenticate(request, response, path === '/api/register');
     }

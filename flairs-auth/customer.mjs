@@ -1,7 +1,7 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { airports, defaultFilters } from "../src/flight-search/data.js";
 
-import { bagFee } from "../src/customer/flight-planning.mjs";
+import { bagFee, itinerarySignature } from "../src/customer/flight-planning.mjs";
 import { createGroupHandler } from "./flight-groups.mjs";
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -145,6 +145,8 @@ export function createCustomerHandler(db, { sessionAccount, isSameOrigin, readDe
       if (!key || names.length !== count || names.some(name => !name) ||
           !emailPattern.test(text(payload.contact, 254)) || !["Demo card","Demo wallet"].includes(payload.method))
         return fail("Check the itinerary, traveler names, contact email and payment method.");
+      if (payload.itinerary !== undefined && payload.itinerary !== itinerarySignature(offer.query, offer.flight))
+        return json(response, 409, { message: "The itinerary changed. Review the updated flight.", fareQuote: offer });
       if (payload.quote !== undefined && payload.quote !== offer.total)
         return json(response, 409, { message: "The fare changed. Review the updated price.", fareQuote: offer });
       const booking = { key, reference: "FL-" + randomBytes(6).toString("hex").toUpperCase(), ...offer,

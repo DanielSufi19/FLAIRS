@@ -313,7 +313,13 @@ function HomeScreen({ query, setQuery, onFilter, onSearch, error }) {
           <Icon name="Icswap" /><span>{query.trip === "return" ? "Return" : "One way"}</span>
         </button>
         <div className="fs-traveler-control">
-          <button type="button" className="fs-travelers" aria-label="Passengers and bags" onClick={() => setDialog("travelers")}>
+          <button type="button" className="fs-travelers" aria-label={[
+            "Passengers and bags",
+            query.adults + (query.adults === 1 ? " adult" : " adults"),
+            query.children + (query.children === 1 ? " child" : " children"),
+            (query.infants || 0) + (query.infants === 1 ? " infant" : " infants"),
+            query.bags + (query.bags === 1 ? " bag" : " bags"),
+          ].join(", ")} onClick={() => setDialog("travelers")}>
             <span><Icon name="Peoples" />{query.adults}</span>
             <span><Icon name="Childfriendly" />{query.children + (query.infants || 0)}</span>
             <span><Icon name="BagFill" />{query.bags}</span>
