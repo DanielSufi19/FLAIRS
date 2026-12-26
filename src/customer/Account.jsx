@@ -16,7 +16,7 @@ export function Account({ state, change }) {
 }
 
 export function Profile({ state }) {
-  return <Screen title="Profile" back="/customer/account">
+  return <Screen title="Profile" back="/customer/account" tab="profile">
     <Panel>
       <Row label={state.profile.name||"Passenger"} detail={state.email} to="/customer/edit-profile"/>
     </Panel>

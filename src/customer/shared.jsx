@@ -13,7 +13,7 @@ export const offerKey = (query, flight) => [query.from, query.to, query.depart, 
 
 export function CustomerTabs({ current = "search" }) {
   const tabs = [["search","/home","Search24Px","Search"],["explore","/customer/explore","ExploreBlack48Dp","Explore"],
-    ["trips","/customer/trips","Luggage24Px","My Trip"],["account","/customer/account","PermIdentity24Px","Account"]];
+    ["trips","/customer/trips","Luggage24Px","My Trip"],["profile","/customer/profile","PermIdentity24Px","Profile"]];
   return <nav className="fs-tabs customer-tabs" aria-label="Passenger navigation">
     <Icon name="Bar" className="fs-tab-background" />
     {tabs.map(([tab,to,icon,label]) => <Link key={tab} to={to} aria-label={label} aria-current={tab===current ? "page" : undefined}>

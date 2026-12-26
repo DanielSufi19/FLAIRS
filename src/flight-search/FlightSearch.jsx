@@ -303,7 +303,7 @@ function AirportField({ label, code, onClick }) {
 function HomeScreen({ query, setQuery, onFilter, onSearch, error }) {
   const [dialog, setDialog] = useState("");
   return <>
-    <Link to="/customer/profile" className="fs-avatar" aria-label="My profile">
+    <Link to="/customer/account" className="fs-avatar" aria-label="My account">
       <Icon name="Mask" />
       <img src={asset("home", "WhereIsPykh3VfugHp3RoUnsplash1", "png")} alt="" />
     </Link>
