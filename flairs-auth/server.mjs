@@ -175,6 +175,24 @@ function redirect(response, location) {
 }
 
 const operations = createOperations(db, { sessionAccount, isSameOrigin, readDetails, json, deriveKey, secureCookie });
+const addDemoOperator = db.prepare(`
+  INSERT INTO operator_account (id, role, salt, password_hash)
+  VALUES (?, ?, ?, ?)
+  ON CONFLICT(id) DO NOTHING
+`);
+const findDemoOperator = db.prepare('SELECT id FROM operator_account WHERE id = ?');
+
+for (const [id, role, password] of [
+  ['staff123@gmail.com', 'staff', process.env.DEMO_STAFF_PASSWORD],
+  ['manager123@gmail.com', 'manager', process.env.DEMO_MANAGER_PASSWORD],
+]) {
+  if (!password || findDemoOperator.get(id)) continue;
+  if (password.length > 128) throw new Error('Demo operator passwords must have at most 128 characters.');
+  const salt = randomBytes(16).toString('hex');
+  const hash = await deriveKey(password, salt, 64);
+  addDemoOperator.run(id, role, salt, hash.toString('hex'));
+}
+
 const customer = createCustomerHandler(db, { sessionAccount, isSameOrigin, readDetails, json, deriveKey, operations });
 const recommendations = createRecommendations(db, operations);
 

@@ -199,3 +199,16 @@ Your local commands remain `npm run build` followed by `npm start` for this comp
 4. In Render, set `APP_ORIGIN` to your exact Netlify HTTPS origin, such as `https://my-flairs.netlify.app`. Use no trailing slash or page path. Render can accept additional sites as a comma-separated list of exact HTTPS origins. After Render redeploys, test registration, login, search, and demo checkout through Netlify.
 
 The free Render Blueprint stores a separate demo database in `/tmp/flairs-demo.sqlite`. Accounts, bookings, and other changes can disappear when the service sleeps, restarts, or redeploys. The first proxied request can also time out while Render wakes up. Open the Render URL directly to wake it, then reload Netlify. Staff and manager accounts from your computer are not copied to Render. Leave `OPENAI_API_KEY` unset to use local recommendations. Set it only in Render if you choose to enable hosted OpenAI rankings.
+
+### Demo operator accounts on Render
+
+In the Render service's **Environment** tab, set `DEMO_STAFF_PASSWORD` for
+`staff123@gmail.com` and `DEMO_MANAGER_PASSWORD` for `manager123@gmail.com`.
+Save and deploy, then sign in at `/operator-login.html` to open the dashboard
+for the account's role. Keep the password values in Render and use distinct,
+strong passwords if the demo URL is public.
+
+At startup, FLAIRS creates each configured demo operator if the account is
+missing. After a free Render database reset, the accounts are recreated using
+the same environment settings. Existing accounts retain their passwords.
+Laptop startup uses your existing local accounts when these variables are unset.
